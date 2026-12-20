@@ -1,0 +1,13 @@
+{
+  "replacements": {
+    "youtube": [
+      "io.gh.reisxd.tizentube.cobalt",
+      "org.smarttube.stable"
+    ]
+  },
+  "protected": [
+    {"package": "com.netflix.ninja", "name": "Netflix"},
+    {"package": "com.amazon.amazonvideo.livingroom", "name": "Prime Video"},
+    {"package": "com.disney.disneyplus", "name": "Disney+"}
+  ]
+}

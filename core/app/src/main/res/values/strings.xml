@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">tv-freedom</string>
+    <string name="home_key_description">Opens tv-freedom when you press the Home button on the remote. It listens for that one button and reads nothing on the screen.</string>
+</resources>

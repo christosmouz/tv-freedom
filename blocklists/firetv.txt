@@ -1,0 +1,19 @@
+# tv-freedom blocklist: Amazon Fire TV (also Panasonic, Insignia, Toshiba sets with Fire TV)
+# Android based: tvf can also turn the collectors off over ADB.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > Preferences > Privacy Settings: Automatic Content Recognition, Device Usage Data, Collect App Usage Data, Interest-based Ads.
+
+# ads and usage reporting
+device-metrics-us.amazon.com
+fls-na.amazon.com
+fls-eu.amazon.com
+mads-eu.amazon.com
+aax-ott.amazon-adsystem.com
+aviary.amazon.com
+unagi-eu.amazon.com
+mas-sdk.amazon.com
+device-messaging-na.amazon.com

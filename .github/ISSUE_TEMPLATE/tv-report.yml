@@ -1,0 +1,53 @@
+name: My TV's report
+description: Tell us how tv-freedom went on your TV. This is the most useful thing you can send.
+title: "TV report: <brand and model>"
+labels: ["tv-report"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Brand and model
+      placeholder: Sony KD-55X80J
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Android TV or Google TV version
+      placeholder: Google TV, Android 12
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you set it up?
+      options:
+        - On the TV, with no computer
+        - From a computer, with tvf
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Everything works
+        - Works, with problems
+        - I put everything back
+    validations:
+      required: true
+  - type: textarea
+    id: off
+    attributes:
+      label: What did you turn off?
+      description: Paste the output of `tvf status`, or the list from Clean up this TV.
+  - type: textarea
+    id: notes
+    attributes:
+      label: What broke, what surprised you, what is missing
+  - type: textarea
+    id: report
+    attributes:
+      label: The TV's report (optional)
+      description: >
+        Settings, Tools, What's on this TV, or `tvf audit -json report.json`. Read it before you post it:
+        it lists the model and the preinstalled packages, and no address, account or serial number.

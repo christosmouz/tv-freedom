@@ -1,0 +1,20 @@
+# tv-freedom blocklist: Sony (Google TV, Samba)
+# Android: tvf turns Samba off over ADB.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > Initial Setup (or Device Preferences) > Samba Interactive TV. A study found Sony's Samba client also uses a fixed address, 216.183.117.80, and encrypted DNS, so a DNS list alone can miss it.
+
+# content recognition (ACR)
+samba.tv
+mysamba.tv
+flingo.tv
+
+# ads and usage reporting
+bravia-cfgdst-ore-pro.bda.ndmdhs.com
+logapi-prd-v2.bda.ndmdhs.com
+api-mf1.meta.ndmdhs.com
+call.me.sel.sony.com
+social.biv.sony.tv

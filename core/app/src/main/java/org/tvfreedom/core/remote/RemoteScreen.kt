@@ -1,0 +1,100 @@
+package org.tvfreedom.core.remote
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.tv.material3.Text
+import org.tvfreedom.core.tv.lanAddress
+import org.tvfreedom.core.ui.ListRow
+import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.Tokens
+import org.tvfreedom.core.ui.requestWhenReady
+import org.tvfreedom.core.ui.style
+
+/** What Settings says next to "Phone remote". */
+fun remoteSummary() = if (RemoteServer.running) "On" else "Off"
+
+/** Switches the phone remote on and shows where to open it and the code to type. */
+@Composable
+fun RemoteScreen(onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
+    val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    var on by remember { mutableStateOf(RemoteServer.enabled(context)) }
+    val address = remember { lanAddress(context) }
+    LaunchedEffect(Unit) { first.requestWhenReady() }
+    // The code exists only while this page is open: pairing needs someone at the TV.
+    DisposableEffect(on) {
+        if (on) RemoteServer.showCode()
+        onDispose { RemoteServer.hideCode() }
+    }
+    Column(Modifier.fillMaxSize().padding(top = Tokens.Space.SafeY)) {
+        PageHeader(
+            title = "Phone remote",
+            detail = "Use a phone or a computer as the TV's remote: buttons, a real keyboard, your apps, and links sent to the TV. Nothing to install on the phone.",
+            action = "Done",
+            onAction = onDone,
+        )
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.Xl),
+            verticalArrangement = Arrangement.spacedBy(Tokens.Space.Xs),
+        ) {
+            ListRow("Phone remote", "Only phones on your home network, and only after typing the code below", if (on) "On" else "Off", Modifier.focusRequester(first)) {
+                // A phone must not switch its own remote off: a press that came from one is not the owner at the TV.
+                if (on && RemoteServer.pressedJustNow()) return@ListRow
+                on = !on
+                RemoteServer.setEnabled(context, on)
+                RemoteService.sync(context)
+                if (on) RemoteInput.wake(context)
+            }
+            if (on) {
+                Row(Modifier.padding(top = Tokens.Space.M), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.M)) {
+                    Card(Modifier.weight(1.6f), "1. On the phone, open", if (address != null) "http://$address:${RemoteServer.PORT}" else "Connect the TV to a network first")
+                    Card(Modifier.weight(1f), "2. Type this code", RemoteServer.code?.chunked(3)?.joinToString(" ") ?: " ")
+                }
+                if (RemoteServer.paired > 0) {
+                    ListRow(
+                        "Forget all phones",
+                        "Every paired phone has to type a code again",
+                        if (RemoteServer.paired == 1) "1 paired" else "${RemoteServer.paired} paired",
+                        Modifier.padding(top = Tokens.Space.M),
+                    ) { RemoteServer.forgetPhones(context) }
+                }
+                Text(
+                    "The first press from a phone may make Android ask on the TV whether to allow debugging: that is how the remote presses buttons. Tick Always allow, then choose Allow.",
+                    style = Tokens.Type.Footnote.style(Tokens.Colors.LabelTertiary),
+                    modifier = Modifier.padding(top = Tokens.Space.M),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Card(modifier: Modifier, label: String, value: String) {
+    Column(
+        modifier.clip(RoundedCornerShape(Tokens.Radius.Card)).background(Tokens.Colors.FillSubtle).padding(Tokens.Space.Xl),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.Xs),
+    ) {
+        Text(label, style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary))
+        Text(value, style = Tokens.Type.Title1.style(), maxLines = 1)
+    }
+}

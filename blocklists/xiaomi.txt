@@ -1,0 +1,18 @@
+# tv-freedom blocklist: Xiaomi and Redmi
+# Android: tvf turns the collectors off over ADB.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: No switch documented.
+
+# content recognition (ACR)
+alphonso.tv
+
+# ads and usage reporting
+tracking.intl.miui.com
+mitv.tracking.intl.miui.com
+data.mistat.intl.xiaomi.com
+sdkconfig.ad.intl.xiaomi.com
+stat.duokanbox.com

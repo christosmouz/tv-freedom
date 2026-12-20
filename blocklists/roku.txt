@@ -1,0 +1,23 @@
+# tv-freedom blocklist: Roku TVs (Hisense, Sharp, Philips with Roku)
+# not Android: network blocking and the menu switch are the only tools.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > Privacy > Smart TV experience > Use info from TV inputs. It does not cover The Roku Channel.
+
+# content recognition (ACR)
+scribe.logs.roku.com
+acr.roku.com
+
+# ads and usage reporting
+logs.roku.com
+ads.roku.com
+adservices.roku.com
+analytics.roku.com
+ads.rokuapi.net
+ravm.tv
+roku.adsmeasurement.com
+traces.sr.roku.com
+userdata.sr.roku.com

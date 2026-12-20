@@ -1,0 +1,26 @@
+# tv-freedom blocklist: Samsung (Tizen)
+# not Android: network blocking and the menu switch are the only tools.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > Support > Terms & Privacy > Privacy Choices > Viewing Information Services. One study found this switch often had no effect on the traffic.
+
+# content recognition (ACR)
+acr-us-prd.samsungcloud.tv
+acr-eu-prd.samsungcloud.tv
+log-ingestion.samsungacr.com
+log-ingestion-eu.samsungacr.com
+log-config.samsungacr.com
+samsungacr.com
+
+# ads and usage reporting
+samsungads.com
+samsungadhub.com
+samsungtvads.com
+devicelog.samsungcloudsolution.net
+prderrordumphsm.samsungcloudsolution.com
+diagmon-serviceapi.samsungdm.com
+sca.samsung.com
+log.internetat.tv

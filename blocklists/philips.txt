@@ -1,0 +1,13 @@
+# tv-freedom blocklist: Philips (Android TV, Titan OS)
+# Android TV models: tvf works over ADB.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: No switch documented.
+
+# ads and usage reporting
+ad.nettvservices.com
+legacyportal.nettvservices.com
+nettv.corio.com

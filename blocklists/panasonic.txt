@@ -1,0 +1,13 @@
+# tv-freedom blocklist: Panasonic (My Home Screen; newer sets run Fire TV: see firetv)
+# My Home Screen is not Android: network blocking only.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Fire TV models: Settings > Preferences > Privacy Settings > Automatic Content Recognition.
+
+# ads and usage reporting
+collect.myhomescreen.tv
+usage.myhomescreen.tv
+x2.vindicosuite.com

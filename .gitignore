@@ -1,0 +1,19 @@
+# build output
+/installer/bin/
+/dist/
+*.apk
+*.aab
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+# local captures from real devices: never commit
+/captures/
+*.local.json
+
+# OS
+.DS_Store

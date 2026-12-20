@@ -1,0 +1,65 @@
+# tv-freedom: names that must stay reachable.
+#
+# Blocking these breaks updates, sign-in, the clock or streaming apps. Each was
+# reported in the comments of Perflyst PiHoleBlocklist (MIT) or the Pi-hole
+# "commonly whitelisted domains" thread, as read on 2026-12-06. If your blocker
+# has an allow list, put these on it.
+
+# Samsung: clock (Plex, YouTube and Prime Video fail without it), updates, sign-in, store
+time.samsungcloudsolution.com
+samsungotn.net
+otn.samsungcloudcdn.com
+cdn.samsungcloudsolution.com
+samsungosp.com
+infolink.pavv.co.kr
+osb-ussvc.samsungqbe.com
+gpm.samsungqbe.com
+
+# LG: Content Store and store pictures. Do not block all of lgtvsdp.com
+us.lgtvsdp.com
+ngfts.lge.com
+
+# Vizio
+api.vizio.com
+images.vizio.com
+announcements.vizio.com
+
+# Roku
+api.roku.com
+api.rokutime.com
+therokuchannel.roku.com
+image.roku.com
+
+# Fire TV: app installs, updates, clock, sign-in
+mas-ext.amazon.com
+softwareupdates.amazon.com
+ftv-smp.ntp-fireos.com
+api.amazon.com
+
+# Google TV and Android TV: Play Store, updates, connection check, casting
+android.clients.google.com
+redirector.gvt1.com
+connectivitycheck.android.com
+connectivitycheck.gstatic.com
+clients3.google.com
+clients1.google.com
+
+# Netflix
+secure.netflix.com
+api-global.netflix.com
+appboot.netflix.com
+
+# Sony: updates and the "no internet" check
+update.biv.sony.tv
+applicast.ga.sony.net
+reg.biv.sony.tv
+service.biv.sony.tv
+
+# Philips: apps
+deviceportal.nettvservices.com
+epg.corio.com
+
+# Panasonic: connection check and firmware download
+mhc-eu.myhomescreen.tv
+mhc-us.myhomescreen.tv
+vcs.vdspf.com

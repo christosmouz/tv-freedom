@@ -1,0 +1,23 @@
+# tv-freedom blocklist: Vizio (SmartCast)
+# not Android: network blocking and the menu switch are the only tools.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: All Settings > Privacy & Legal > Viewing Data (older sets: Admin & Privacy, or System > Reset & Admin). One study saw no change in traffic after switching it off.
+
+# content recognition (ACR)
+tvinteractive.tv
+control.tvinteractive.tv
+control2.tvinteractive.tv
+mcp.tvinteractive.tv
+tvmeta-dynamic.tvinteractive.tv
+users.tvinteractive.tv
+inscape.tv
+
+# ads and usage reporting
+ads.vizio.com
+vizio-beacons.xumo.com
+vizio-smartcast-beacons.xumo.com
+al-metrics.vizio.com

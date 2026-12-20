@@ -1,0 +1,27 @@
+# tv-freedom blocklist: LG (webOS)
+# not Android: network blocking and the menu switch are the only tools.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > General > System > Additional Settings > Live Plus. Two studies found this switch does stop the uploads.
+
+# content recognition (ACR)
+alphonso.tv
+
+# ads and usage reporting
+lgads.tv
+lgsmartad.com
+rdx2.lgtvsdp.com
+rdx2.nextlgsdp.com
+ads.lgtvcommon.com
+adts.lgtvcommon.com
+videoads.lgtvcommon.com
+cdpbeacon.lgtvcommon.com
+rdl.lgtvcommon.com
+recommend.lgtvcommon.com
+wiseconfig.lgtvcommon.com
+ad.lgappstv.com
+ibis.lgappstv.com
+smartshare.lgtvsdp.com

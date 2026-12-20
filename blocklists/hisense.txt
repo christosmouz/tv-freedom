@@ -1,0 +1,19 @@
+# tv-freedom blocklist: Hisense (VIDAA and Google TV)
+# VIDAA is not Android: network blocking only. Hisense Google TV: tvf works over ADB.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > System > Privacy > Viewing Information Services and Smart TV Experience (VIDAA calls it Enhanced Viewing Service).
+
+# content recognition (ACR)
+acr.unruly.co
+
+# ads and usage reporting
+ad-cmp.hismarttv.com
+ad-download.hismarttv.com
+imp-cmp.hismarttv.com
+api-logsdk.hismarttv.com
+log.himarket.hismarttv.com
+hisense-beacons.xumo.com

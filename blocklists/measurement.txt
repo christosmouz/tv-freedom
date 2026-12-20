@@ -1,0 +1,22 @@
+# tv-freedom blocklist: Cross-brand viewing measurement
+# used by several makers.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+
+# content recognition (ACR)
+samba.tv
+mysamba.tv
+flingo.tv
+alphonso.tv
+tvinteractive.tv
+inscape.tv
+acr.unruly.co
+
+# ads and usage reporting
+imrworldwide.com
+exelator.com
+nielsen-netratings.com
+truoptik.com
+ispot.tv

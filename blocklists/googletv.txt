@@ -1,0 +1,17 @@
+# tv-freedom blocklist: Google TV and Android TV (any brand)
+# Android: tvf turns the collectors off over ADB. Google itself runs no content recognition; the TV maker's layer does.
+#
+# One name per line. Block the name and everything under it.
+# Each name is in at least one of: hagezi DNS blocklists (GPL-3.0), Perflyst PiHoleBlocklist (MIT),
+# AdGuard DNS filter (GPL-3.0), as read on 2026-12-06. See README.md for links, licences and limits.
+#
+# Menu switch: Settings > Privacy > Ads, and Settings > Privacy > Usage & diagnostics.
+
+# ads and usage reporting
+androidtvwatsonfe-pa.googleapis.com
+androidtvchannels-pa.googleapis.com
+androidtvlauncherxfe-pa.googleapis.com
+googleads.g.doubleclick.net
+www.googleadservices.com
+app-measurement.com
+federatedml-pa.googleapis.com

@@ -51,6 +51,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.draw.clip
@@ -290,10 +297,23 @@ fun TvfTextField(
         ease(Tokens.Motion.FastMs),
         label = "stroke",
     )
+    val focus = LocalFocusManager.current
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        modifier = modifier.width(420.dp),
+        // A text field keeps the remote's up and down for itself, which on a TV leaves no way
+        // out of it. One line has nowhere to move a cursor up or down to, so they move the highlight.
+        modifier = modifier.width(420.dp).onPreviewKeyEvent { e ->
+            val to = when (e.key) {
+                Key.DirectionDown -> FocusDirection.Down
+                Key.DirectionUp -> FocusDirection.Up
+                else -> null
+            }
+            if (to == null) false else {
+                if (e.type == KeyEventType.KeyDown) focus.moveFocus(to)
+                true
+            }
+        },
         singleLine = true,
         textStyle = Tokens.Type.Title3.style(),
         cursorBrush = SolidColor(Tokens.Colors.Label),

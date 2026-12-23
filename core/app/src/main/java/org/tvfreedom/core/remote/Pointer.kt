@@ -1,9 +1,5 @@
 package org.tvfreedom.core.remote
 
-import android.system.Os
-import android.system.OsConstants
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -143,48 +139,5 @@ internal class PointerLoop(private val clock: () -> Long, private val look: (Boo
         const val STEP = 8L
         const val MOST = 127
         const val FAR = 4000
-    }
-}
-
-/**
- * A mouse that Android believes is plugged in, so it draws its own pointer
- * and every app treats it as one. The debugging shell may make such devices.
- * It is gone as soon as the program that made it ends.
- */
-internal class VirtualMouse {
-    private val fd = Os.open("/dev/uhid", OsConstants.O_RDWR, 0)
-
-    init {
-        val b = ByteBuffer.allocate(4 + 128 + 64 + 64 + 2 + 2 + 4 * 4 + 4096).order(ByteOrder.nativeOrder())
-        b.putInt(CREATE)
-        b.put("tv-freedom phone remote".toByteArray())
-        b.position(4 + 128 + 64 + 64)
-        b.putShort(WHAT_IT_IS.size.toShort()).putShort(BUS_VIRTUAL)
-        b.position(b.position() + 16) // maker and product: none
-        b.put(WHAT_IT_IS.map { it.toByte() }.toByteArray())
-        Os.write(fd, b.array(), 0, b.capacity())
-        Thread.sleep(400) // until Android has noticed it
-    }
-
-    fun report(data: ByteArray) {
-        val b = ByteBuffer.allocate(4 + 2 + data.size).order(ByteOrder.nativeOrder())
-        b.putInt(INPUT).putShort(data.size.toShort()).put(data)
-        Os.write(fd, b.array(), 0, b.capacity())
-    }
-
-    companion object {
-        private const val CREATE = 11
-        private const val INPUT = 12
-        private const val BUS_VIRTUAL: Short = 6
-
-        fun possible() = runCatching { Os.access("/dev/uhid", OsConstants.R_OK or OsConstants.W_OK) }.getOrDefault(false)
-
-        /** The standard description of a mouse: three buttons, two directions and a wheel. */
-        private val WHAT_IT_IS = intArrayOf(
-            0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01, 0xA1, 0x00,
-            0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x03,
-            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,
-            0xC0, 0xC0,
-        )
     }
 }

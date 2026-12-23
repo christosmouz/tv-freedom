@@ -560,7 +560,9 @@
     });
   }
 
-  function press(key) { letGo(); tap(key === 'ok' ? 14 : 8); put({ k: key }); if (key === 'play') { if (np && np.title) { np.position = tvAt() * 1000; npAt = Date.now(); np.playing = !np.playing; drawNow(); } soonNow(); } }
+  // Moving about on the TV leaves its text box, so what was typed here before is not to be corrected any more.
+  var leaves = function () {};
+  function press(key) { if (!/^(vol|mute|play)/.test(key)) leaves(); letGo(); tap(key === 'ok' ? 14 : 8); put({ k: key }); if (key === 'play') { if (np && np.title) { np.position = tvAt() * 1000; npAt = Date.now(); np.playing = !np.playing; drawNow(); } soonNow(); } }
 
   // A held button. The TV repeats it by itself, so the rhythm is even on any link, and stops when told the finger lifted.
   // It also stops when it has not heard from here for half a second. The same rhythm runs here for what the hand feels.
@@ -861,7 +863,8 @@
   function drawSleep(seconds) {
     sleepLeft = seconds;
     $('sleepTitle').textContent = seconds > 0 ? 'The TV turns off in ' + Math.ceil(seconds / 60) + ' min' : 'Turn the TV off after';
-    if (seconds === 0) document.querySelectorAll('#sleep button').forEach(function (b) { b.classList.toggle('on', b.dataset.min === '0'); });
+    // Which of the times was picked is only known to the phone that did it. Off is never lit while the clock runs.
+    var off = $('sleep').firstElementChild; if (seconds === 0) document.querySelectorAll('#sleep button').forEach(function (b) { b.classList.toggle('on', b === off); }); else off.classList.remove('on');
   }
   document.querySelectorAll('#sleep button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -1311,6 +1314,7 @@
   }
   function hold1(v) { link = v; text.value = v; sent = ''; text.blur(); offer(); }
   function drop1() { link = ''; text.value = ''; sent = ''; offer(); }
+  leaves = function () { if (!link && (text.value || sent)) drop1(); };
   function openOn(url) { tap(); call('/api/open', { url: url }).then(function () { drop1(); note('It is on the TV'); soonNow(); }).catch(fail); }
   $('linkGo').addEventListener('click', function () { openOn(link); });
   $('findWeb').addEventListener('click', function () { openOn('https://duckduckgo.com/?q=' + encodeURIComponent(text.value.trim())); });

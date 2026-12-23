@@ -82,6 +82,7 @@ object RemoteServer {
     private var closedUntil = 0L
     private var apps: List<TvApp> = emptyList()
     private var appsAt = 0L
+    private var appsSeen = 0
     private val pictures = ConcurrentHashMap<String, ByteArray>()
 
     private val KEYS = mapOf(
@@ -105,13 +106,37 @@ object RemoteServer {
         if ((now - lastPress < 6_000 || typing && now - typingAt > 8_000) && looking.compareAndSet(false, true)) {
             kotlin.concurrent.thread(isDaemon = true) {
                 try {
-                    typing = runBlocking { TvShell.run("dumpsys input_method | grep -c mInputShown=true") }.text.trim() == "1"
+                    typing = runBlocking { TvShell.run("dumpsys input_method | grep -c mInputShown=true") }.text.trim().toIntOrNull().let { it != null && it > 0 }
                     typingAt = System.currentTimeMillis()
                 } finally { looking.set(false) }
             }
         }
         return typing
     }
+
+    /** Whether the last thing a phone did in a text box was typing. The keyboard on the TV is then only in the way. */
+    @Volatile private var typed = false
+
+    /**
+     * What a press means after the phone typed. The TV's own keyboard takes every arrow for itself, and OK would press
+     * whichever letter it has lit. So an arrow first closes it and then moves on, and OK sends off what was typed.
+     */
+    private fun afterTyping(key: String): String {
+        if (!typed || key in STILL) return key
+        val keyboard = key in ARROWS + "ok" && keyboardShown(runBlocking { TvShell.run("dumpsys input_method | grep -E 'mInputShown=|mImeWindowVis='") }.text)
+        if (keyboard && key == "ok") return "enter"
+        typed = false
+        if (keyboard) {
+            RemoteInput.key(4)
+            Thread.sleep(300) // until the app has the arrows again
+        }
+        return key
+    }
+    private val ARROWS = setOf("up", "down", "left", "right")
+    private val STILL = setOf("delete", "enter", "volup", "voldown", "mute", "")
+
+    /** Only when Android is sure: with no keyboard up, closing it would leave the page. */
+    internal fun keyboardShown(dump: String) = "mInputShown=true" in dump && Regex("mImeWindowVis=(\\w+)").find(dump)?.groupValues?.get(1).let { it == null || it != "0" }
 
     /** True when a phone pressed a button a moment ago, so the press the TV just saw was likely the phone's. */
     fun pressedJustNow() = System.currentTimeMillis() - lastPress < 2_000
@@ -390,7 +415,7 @@ object RemoteServer {
                 val arrived = SystemClock.elapsedRealtime()
                 val o = JSONObject(r.body)
                 lastPress = System.currentTimeMillis()
-                if (o.has("lane")) presses(context, r, o, arrived) else press(context, o.optString("key"))
+                if (o.has("lane")) presses(context, r, o, arrived) else press(context, afterTyping(o.optString("key")))
             }
             // The phone's touch pad: how far the finger went since the last time, and what the button does after it.
             r.method == "POST" && r.path == "/api/pointer" -> {
@@ -407,6 +432,7 @@ object RemoteServer {
                 val y = o.optDouble("y", -1.0)
                 if (x !in 0.0..1.0 || y !in 0.0..1.0) return fail(400, "Outside the screen")
                 lastPress = System.currentTimeMillis()
+                typed = false
                 if (!RemoteInput.ready) return notReady(context)
                 val size = android.graphics.Point()
                 @Suppress("DEPRECATION")
@@ -582,7 +608,7 @@ object RemoteServer {
             }
             r.method == "POST" && r.path == "/api/text" -> {
                 val text = JSONObject(r.body).optString("text").take(500)
-                if (RemoteInput.text(text)) ok() else notReady(context)
+                if (RemoteInput.text(text)) ok().also { typed = true } else notReady(context)
             }
             r.method == "POST" && r.path == "/api/launch" -> {
                 val id = JSONObject(r.body).optString("id")
@@ -659,14 +685,15 @@ object RemoteServer {
         return synchronized(lane) {
             val replies = lane.take(arrived, offset, sent).map { p ->
                 lane.holding = 0
+                val key = if (p.act == "up") "" else afterTyping(p.key)
                 when {
                     p.act == "up" -> if (RemoteInput.release(lane, p.ms)) ok() else notReady(context)
-                    p.act == "hold" && p.key in HOLDS -> {
+                    p.act == "hold" && key in HOLDS -> {
                         lane.holding = p.n
-                        if (RemoteInput.hold(lane, KEYS.getValue(p.key), HOLDS.getValue(p.key))) ok() else notReady(context)
+                        if (RemoteInput.hold(lane, KEYS.getValue(key), HOLDS.getValue(key))) ok() else notReady(context)
                     }
-                    p.key.isEmpty() -> if (RemoteInput.text(p.text.take(500))) ok() else notReady(context)
-                    else -> press(context, p.key)
+                    p.key.isEmpty() -> if (RemoteInput.text(p.text.take(500))) ok().also { typed = true } else notReady(context)
+                    else -> press(context, key)
                 }
             }
             val hold = o.optLong("hold")
@@ -703,7 +730,10 @@ object RemoteServer {
 
     @Synchronized
     private fun installed(context: Context): List<TvApp> {
-        if (System.currentTimeMillis() - appsAt > 60_000 || apps.isEmpty()) {
+        // Something was installed, removed or updated since the last look, whoever did it.
+        val changed = runCatching { context.packageManager.getChangedPackages(appsSeen) }.getOrNull()
+        if (changed != null) appsSeen = changed.sequenceNumber
+        if (changed != null || System.currentTimeMillis() - appsAt > 60_000 || apps.isEmpty()) {
             apps = runCatching { loadApps(context) }.getOrDefault(apps).filter { it.input == null }.sortedBy { it.label.lowercase() }
             appsAt = System.currentTimeMillis()
             pictures.clear()

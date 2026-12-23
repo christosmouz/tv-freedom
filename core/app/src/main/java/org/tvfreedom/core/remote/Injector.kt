@@ -30,7 +30,11 @@ class Injector {
             val manager = Class.forName("android.hardware.input.InputManager")
             val instance = manager.getDeclaredMethod("getInstance").invoke(null)
             val inject = manager.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
+            // Its own way in is a little longer than the one for injected events, so nothing may follow it too closely.
+            var plugged: VirtualRemote? = null
+            var pluggedAt = 0L
             fun send(event: InputEvent, wait: Boolean = false) {
+                (pluggedAt + 25 - SystemClock.uptimeMillis()).let { if (it > 0) Thread.sleep(it) }
                 runCatching { inject.invoke(instance, event, if (wait) 2 else 0) } // 2: until the app has dealt with it
             }
             fun event(downAt: Long, action: Int, code: Int, repeat: Int, flags: Int) =
@@ -46,6 +50,12 @@ class Injector {
                     .also { thread(isDaemon = true, name = "pointer") { it.run() } }
             }
             val keys = object : KeyLoop.Keys {
+                override fun tap(code: Int): Boolean {
+                    val remote = plugged
+                    if (remote == null || code !in VirtualRemote.KEYS) return false
+                    return runCatching { remote.press(code) }.isSuccess.also { if (it) pluggedAt = SystemClock.uptimeMillis() else plugged = null }
+                }
+
                 override fun down(code: Int, downAt: Long, repeat: Int, long: Boolean) =
                     // A repeat waits for the app to finish with it, so a slow app never has steps left over when the finger lifts.
                     send(event(downAt, KeyEvent.ACTION_DOWN, code, repeat, if (long && repeat > 0) KeyEvent.FLAG_LONG_PRESS else 0), wait = repeat > 0)
@@ -86,7 +96,10 @@ class Injector {
                     for (ch in text) map.getEvents(charArrayOf(ch))?.forEach { send(it) }
                 }
             }
-            println(if (VirtualMouse.possible()) "ready mouse" else "ready")
+            if (PluggedIn.possible()) plugged = VirtualRemote.plug {
+                (manager.getMethod("getInputDeviceIds").invoke(instance) as IntArray).toList().mapNotNull { manager.getMethod("getInputDevice", Int::class.javaPrimitiveType).invoke(instance, it) as? InputDevice }
+            }
+            println(if (PluggedIn.possible()) "ready mouse" else "ready")
             System.out.flush()
             KeyLoop(keys, { if (it != "v" || pointer.isInitialized()) pointer.value.add(it) }) { SystemClock.uptimeMillis() }.run(System.`in`.bufferedReader())
         }
@@ -137,6 +150,8 @@ private object Clipboard {
  */
 internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> Unit = {}, private val clock: () -> Long) {
     interface Keys {
+        /** One short press, as a remote that is plugged in makes it. False when this TV has no such thing: then it is made with [down] and [up]. */
+        fun tap(code: Int): Boolean = false
         fun down(code: Int, downAt: Long, repeat: Int, long: Boolean)
         fun up(code: Int, downAt: Long, cancelled: Boolean)
         fun text(text: String)
@@ -147,6 +162,7 @@ internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> 
     @Volatile private var heard = 0L
 
     private var held = 0
+    private var pressed = false
     private var long = false
     private var downAt = 0L
     private var repeats = 0
@@ -187,7 +203,7 @@ internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> 
         when (words[0]) {
             "k" -> {
                 release()
-                if (code == null) return
+                if (code == null || keys.tap(code)) return
                 val now = clock()
                 keys.down(code, now, 0, false)
                 keys.up(code, now, false)
@@ -203,7 +219,9 @@ internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> 
                 gap = SLOWEST
                 // Android starts repeating a held key by itself after 400 ms. The first repeat from here comes before that and stops it.
                 nextAt = downAt + if (long) LONG else gap
-                keys.down(code, downAt, 0, long)
+                // The first step may lead out of a text box, so it is a press of its own. The repeats start after it.
+                pressed = long || !keys.tap(code)
+                if (pressed) keys.down(code, downAt, 0, long)
             }
             "r" -> {
                 // A long press lasts as long as the finger did, even when the network brought its start and end together.
@@ -229,7 +247,11 @@ internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> 
     }
 
     private fun repeat() {
-        keys.down(held, downAt, ++repeats, long)
+        if (!pressed) {
+            pressed = true
+            downAt = clock()
+            keys.down(held, downAt, 0, false)
+        } else keys.down(held, downAt, ++repeats, long)
         if (long) {
             nextAt = Long.MAX_VALUE
             return
@@ -241,7 +263,7 @@ internal class KeyLoop(private val keys: Keys, private val pointer: (String) -> 
 
     private fun release(cancelled: Boolean = false) {
         if (held == 0) return
-        keys.up(held, downAt, cancelled)
+        if (pressed) keys.up(held, downAt, cancelled)
         held = 0
     }
 

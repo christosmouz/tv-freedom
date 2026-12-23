@@ -79,6 +79,7 @@ The TV serves a web page on port 8770. Scan the square the TV shows, or open the
 - **See the TV's screen** on the phone, live. Some TVs keep the video itself out of it: menus and apps show, the film stays black. For YouTube the phone then plays the same video in step.
 - Direction pad: tap for one step, hold to repeat, swipe to move, hold OK for a long press.
 - Touch pad with a pointer on the TV: move to point, tap to click, two fingers to scroll. The pointer hides after a few seconds.
+- After typing from the phone, an arrow closes the TV's own keyboard and moves on to the results. OK sends off what was typed.
 - What is playing with seek, volume, power, screensaver and a sleep timer.
 - Type from the phone's keyboard, in any language.
 - Your assistant, once one is connected (see [Voice](#voice)).

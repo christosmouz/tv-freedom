@@ -32,8 +32,8 @@ android {
         applicationId = "org.tvfreedom.core"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
         // Where tv-freedom's own releases are published, as "owner/name" on GitHub.
         // Empty in a fork with no releases of its own: the app then never looks for a newer self.
         buildConfigField("String", "UPDATE_REPO", "\"christosmouz/tv-freedom\"")

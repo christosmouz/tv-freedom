@@ -88,16 +88,16 @@ object Updates {
         checking = true
         scope.launch {
             try {
-                val pool = Catalog.apps + TvApps.load(ctx) + listOfNotNull(self(ctx))
-                var failed = false
+                var failed = !Sources.refreshUsed(ctx, force)
+                val pool = Catalog.apps + TvApps.load(ctx) + listOfNotNull(self(ctx)) + Sources.pinned()
                 val found = withContext(Dispatchers.IO) {
                     val pm = ctx.packageManager
-                    val candidates = pool.distinctBy { it.pkg }.filter { it.source !is Source.Store }.mapNotNull { app ->
+                    val candidates = pool.filter { it.source !is Source.Store }.mapNotNull { app ->
                         val info = runCatching { pm.getPackageInfo(app.pkg, 0) }.getOrNull() ?: return@mapNotNull null
                         // A copy signed by someone else (a store's own build) cannot be updated from here.
                         if (app.cert !in signers(ctx, app.pkg)) return@mapNotNull null
                         app to info
-                    }
+                    }.distinctBy { (app, _) -> app.pkg }
                     candidates.map { (app, info) ->
                         async {
                             try {
@@ -139,6 +139,8 @@ object Updates {
     internal fun latest(source: Source): Latest? = when (source) {
         is Source.GitHub -> tag(source.repo)
         is Source.Url -> {
+            // Some makers publish the version number next to the file.
+            source.version?.let { at -> Installer.text(at).trim().toLongOrNull()?.let { return Latest(it.toString(), it) } }
             val repo = GITHUB_LATEST.find(source.url)?.groupValues?.get(1)
             when {
                 repo != null -> tag(repo)
@@ -148,6 +150,8 @@ object Updates {
             }
         }
         is Source.FDroid -> fdroid(source.pkg)
+        is Source.Repo -> Sources.entryFor(source)?.let { Latest(it.code.toString(), it.code, it.version) }
+        is Source.Page -> if (source.forge == Forge.GitHub) tag(source.project) else Releases.latest(source).tag.let { Latest(it, label = it.removePrefix("v")) }
         is Source.Listing -> Regex(source.file).find(Installer.text(source.page))?.value?.let {
             Latest(it, label = numbers(it).joinToString("."))
         }
@@ -182,7 +186,11 @@ object Updates {
 
     /** Called by the installer before a download, so the release's name can be written down afterwards. */
     internal fun noteRelease(app: StoreApp) {
-        runCatching { latest(app.source) }.getOrNull()?.let { synchronized(pending) { pending[app.pkg] = it.marker } }
+        runCatching { latest(app.source) }.getOrNull()?.let { noteRelease(app.pkg, it.marker) }
+    }
+
+    internal fun noteRelease(pkg: String, marker: String) {
+        synchronized(pending) { pending[pkg] = marker }
     }
 
     /** Called when Android reports that an install worked. */

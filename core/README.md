@@ -8,9 +8,11 @@ For installing it, see the [main README](../README.md#install). This page says w
 
 - [Home](#home)
 - [Apps](#apps)
+- [Lock down this TV](#lock-down-this-tv)
 - [Clean up this TV](#clean-up-this-tv)
 - [Privacy](#privacy)
 - [Phone remote](#phone-remote)
+- [Your services](#your-services)
 - [Voice](#voice)
 - [Screensaver, weather, speed test](#screensaver-weather-speed-test)
 - [What leaves the TV](#what-leaves-the-tv)
@@ -22,7 +24,7 @@ For installing it, see the [main README](../README.md#install). This page says w
 The time leads, with a greeting above it and the date and weather below. Then Favorites, then every other app on the TV. TV apps and sideloaded phone apps are listed together, so nothing needs a shortcut app to show up.
 
 - **Inputs.** The plug button at the top right lists the TV's sockets (HDMI, AV), the ones with something plugged in first.
-- **Settings.** The gear opens one screen with four headings: Apps, Privacy, Home screen, Tools.
+- **Settings.** The gear opens one screen with five headings: Apps, Home screen, Privacy, My own server, Tools.
 - **Looks.** Five backgrounds, 12 or 24 hour clock, apps per row, your name in the greeting.
 - **Home button.** An accessibility service brings tv-freedom up when Home is pressed, on TVs that do not let another app be the home screen.
 
@@ -36,7 +38,15 @@ Works with a remote, a mouse and touch.
 - **Search** covers the catalog and the open-source apps F-Droid lists as made for a TV. That list ships inside the app, so typing sends nothing anywhere.
 - **Updates** checks the apps that came from Get apps, twice a day at most, and installs with the same checks. tv-freedom updates itself the same way, from this repository's releases.
 
+**Your sources** adds places the app does not know: an F-Droid repository, or a project on GitHub, GitLab or Codeberg. A repository's list has to be signed with the key you accepted when you added it. The first time you install an app from a source, the TV shows who signs it and asks. From then on only that signer can update it.
+
 **Your apps** is one grid with three jobs: make an app a favorite, hide it, or uninstall it.
+
+## Lock down this TV
+
+Settings, Privacy, Lock down this TV reads the TV and shows what is closed, what is open and what it cannot check: content recognition, reporting, updates, debugging, and which apps may use the microphone, install apps or read notifications. The button at the top closes what can be closed, after showing what it does and what may stop working. Put everything back undoes it, and `tvf lockdown undo` does the same from a computer if the app is gone.
+
+How each part works, and where it stops, is in [docs/blocking.md](../docs/blocking.md#one-page-for-all-of-it).
 
 ## Clean up this TV
 
@@ -57,22 +67,31 @@ It needs the TV's network debugging to be on, in developer options. TVs that onl
 
 ## Privacy
 
-- **Block ads and trackers.** Sets Android's Private DNS to AdGuard DNS or Mullvad DNS. It covers every app and uses no VPN slot. Each choice is checked right after you make it and taken back if the TV cannot reach it.
+- **Block ads and trackers.** Sets Android's Private DNS to Control D, AdGuard DNS or Mullvad DNS. It covers every app and uses no VPN slot. Each choice is checked right after you make it and taken back if the TV cannot reach it. If your network filters already, the first press says so and changes nothing.
 - **Cut off apps.** Pick apps that get no internet at all. Tracking packages found on the TV are listed first. See [docs/blocking.md](../docs/blocking.md) for how it works and its limits.
 - **WireGuard.** Opens the VPN app if one is installed and shows whether a VPN is connected.
 - **What's on this TV.** Builds a list of the model and every preinstalled package, and serves it on your home network at an address only the TV's screen shows, while the page is open. It holds no serial number, account or network detail. It is what to attach to a [TV report](../../../issues/new/choose).
 
 ## Phone remote
 
-The TV serves a web page on port 8770. Open the address the TV shows and type the six-digit code once.
+The TV serves a web page on port 8770. Scan the square the TV shows, or open the address and type the six-digit code once.
 
-- **Mirror the TV's screen** on the phone. It works and is still being tuned.
-- Touch pad, keys, volume and power.
-- Type from the phone's keyboard.
-- Send a link, a photo or a video.
-- Launch apps and install new ones.
+- **See the TV's screen** on the phone, live. Some TVs keep the video itself out of it: menus and apps show, the film stays black. For YouTube the phone then plays the same video in step.
+- Direction pad: tap for one step, hold to repeat, swipe to move, hold OK for a long press.
+- Touch pad with a pointer on the TV: move to point, tap to click, two fingers to scroll. The pointer hides after a few seconds.
+- What is playing with seek, volume, power, screensaver and a sleep timer.
+- Type from the phone's keyboard, in any language.
+- Your assistant, once one is connected (see [Voice](#voice)).
+- Send a link, a photo or a video. For an iPhone's Share menu, More has a shortcut to add once.
+- Open, find, install and remove apps. The TV keeps showing what it was showing.
 
 Each phone gets its own key when it pairs. Wrong codes are rate limited, and "Forget all phones" on the TV cancels every key. The page is plain HTTP, so use it on a network you trust.
+
+## Your services
+
+Settings, My own server, Your services holds the addresses of things you host, such as Jellyfin, Immich, Home Assistant or a router page. Pressing one opens its app if the TV has it, or a browser. They appear on this page only: not on Home and not on the phone remote.
+
+**Look on my network** finds them for you. It runs only when you press it, asks devices to announce themselves, and tries a short list of ports on the addresses next to the TV's. Nothing is added until you pick it.
 
 ## Voice
 
@@ -84,7 +103,10 @@ From the phone remote: tap the TV's name at the top, then **Your assistant**.
 
 - **Address and key.** Where your assistant listens, and the key it expects from the TV. Both are stored in the app's private storage.
 - **A key for the assistant.** If your assistant should also open apps and press buttons, make a key for it on the same page. It is shown once. It can do what a paired phone can, except hand out more keys.
-- **What your assistant receives.** One HTTP POST of a WAV file to `/tv/turn`, with the first key as a bearer header. It answers with JSON: what it heard and what to say.
+- **What your assistant receives.** One HTTP POST to `/tv/turn`, with the first key as a bearer header. From a microphone it is a WAV file (`Content-Type: audio/wav`). Typed on the phone remote it is JSON: `{"text": "..."}`. It answers with JSON: `{"heard": "...", "say": "...", "error": null}`. An assistant that only takes voice can answer typed words with status 415.
+- **Its own voice (optional).** When the reply will be read aloud, the request says so: `"voice": true` in the JSON, or an `X-Voice: 1` header with a WAV. The answer may then carry `"audio"`, a WAV file in base64. It is played instead of the TV's or the phone's voice. The whole answer can be up to 6 MB. An assistant that ignores this works the same.
+- **Answering in parts (optional).** For the microphone the TV also accepts `application/x-ndjson`: one JSON object per line, sent as soon as it is ready. First `{"heard": "..."}`, then `{"say": "...", "error": null}`, then `{"audio": "..."}` for each sentence, a WAV in base64. The TV shows and plays each part as it arrives, so long answers start sooner.
+- **Asking from the phone.** The assistant has its own button on the remote. Give it a name in the same place you set its address. Questions go through the TV, so the key never reaches the phone.
 - **How your assistant controls the TV.** The same API the phone remote uses, on port 8770, with its own key in an `x-tvf-key` header.
 - **Which microphone.** The remote's, when the TV routes it to apps. Otherwise the TV's own, only while the panel is open.
 
@@ -100,15 +122,20 @@ The Android TV Remote Service (`com.google.android.tv.remote.service`) has to st
 
 ## What leaves the TV
 
-Nothing, until you use one of these:
+Nothing, until you use one of these. Some go on by themselves once you use them: the check for updates and for your sources, twice a day at most, which also covers tv-freedom itself; the weather, while Home is on screen; and the YouTube lookup, while a phone is watching the screen.
 
 | Feature | What is sent | Where |
 |---|---|---|
 | Get apps, Updates | A request for the newest release of each app | The makers' release pages, F-Droid |
+| Your sources | A request for the list, the icons and the apps | The sources you added |
+| Search your app store | The words you searched for, when you press it | The app store on the TV |
 | Weather | The town's coordinates, rounded to two decimals. Text you type when searching for a town | open-meteo.com |
 | Speed test | Test traffic | speed.cloudflare.com |
 | Block ads and trackers | The TV's name lookups | The DNS service you chose |
-| Voice | The recording | The assistant you connected |
+| Lock down this TV, Block ads and trackers | A few lookups of known tracker names and f-droid.org, to see whether they are blocked | The name server the TV uses |
+| Your services, Look on my network | Requests to the services, and to nearby addresses when you press Look | Your own network, or the address you typed |
+| Voice, asking from the phone | The recording, or the words you typed | The assistant you connected |
+| Live screen, while YouTube plays | The title of the video, to find it and play it on the phone | youtube.com |
 
 The TV's location is never read, and the app holds no location permission. There is no account and no analytics.
 
@@ -130,7 +157,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 tvf setup
 ```
 
-`tvf setup` makes the grants Android TV has no on-screen switch for. On the TV, "Switch it on from this TV" in setup does the same.
+`tvf setup` makes the grants Android TV has no on-screen switch for. On the TV, "Take control of this TV" in setup does the same.
 
 To remove it: Clean up this TV, Put everything back, then `adb uninstall org.tvfreedom.core`.
 
@@ -142,7 +169,8 @@ To remove it: Clean up this TV, Put everything back, then `adb uninstall org.tvf
 | `setup/` | First-run setup |
 | `settings/` | Settings and Your apps |
 | `store/` | Get apps, the pinned catalog, installer, updates |
-| `tv/` | Clean-up, the on-TV debugging link, the TV report |
+| `tv/` | Lock down, clean-up, the on-TV debugging link, the TV report |
+| `services/` | Your services |
 | `shield/` | Cut off apps |
 | `remote/` | The phone remote's server, input and screen view |
 | `voice/` | Voice panel, microphone capture, the assistant link |

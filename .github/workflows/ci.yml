@@ -29,4 +29,5 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew :app:assembleDebug
+      # The release build too: it is shrunk, and that is where things break that a debug build hides.
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease

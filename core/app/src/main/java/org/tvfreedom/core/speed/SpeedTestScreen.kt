@@ -1,12 +1,8 @@
 package org.tvfreedom.core.speed
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,11 +30,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import kotlinx.coroutines.delay
 import org.tvfreedom.core.ui.DisplayStyle
+import org.tvfreedom.core.ui.Effects
 import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.PageSettledMs
+import org.tvfreedom.core.ui.Swap
+import org.tvfreedom.core.ui.fades
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.ease
 import org.tvfreedom.core.ui.TvfButton
@@ -45,26 +48,28 @@ import org.tvfreedom.core.ui.style
 import java.util.Locale
 import kotlin.math.log10
 
-private val Swap = fadeIn(ease(Tokens.Motion.StandardMs)) togetherWith fadeOut(ease(Tokens.Motion.FastMs))
-
 /** How fast the TV's connection is. Starts as soon as it opens. */
 @Composable
 fun SpeedTestScreen(onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     val button = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        SpeedTest.start()
         button.requestWhenReady()
+        delay(PageSettledMs)
+        SpeedTest.start()
     }
     // Leaving the page by any route stops the test.
     DisposableEffect(Unit) { onDispose { SpeedTest.cancel() } }
 
     val phase = SpeedTest.phase
     // The dial shows the step being measured, then settles on the download speed.
-    val dial = when (phase) {
-        Phase.Download, Phase.Upload -> SpeedTest.live
-        Phase.Done -> SpeedTest.down ?: 0.0
-        else -> 0.0
+    // Read by the dial alone, so a new number does not rebuild the page.
+    val dial = {
+        when (SpeedTest.phase) {
+            Phase.Download, Phase.Upload -> SpeedTest.live
+            Phase.Done -> SpeedTest.down ?: 0.0
+            else -> 0.0
+        }
     }
     val caption = when (phase) {
         Phase.Idle -> "Stopped"
@@ -110,10 +115,12 @@ fun SpeedTestScreen(onDone: () -> Unit) {
 
 /** A three-quarter ring that fills with speed, on a scale where each tenfold step is the same length. */
 @Composable
-private fun Dial(mbps: Double, caption: String, live: Boolean) {
+private fun Dial(speed: () -> Double, caption: String, live: Boolean) {
+    val mbps = speed()
     val target = (log10(1.0 + mbps) / log10(1001.0)).toFloat().coerceIn(0f, 1f)
     val fill by animateFloatAsState(target, ease(if (live) 240 else Tokens.Motion.SlowMs), label = "dial")
-    val number by animateFloatAsState(mbps.toFloat(), ease(if (live) 240 else Tokens.Motion.SlowMs), label = "number")
+    // Counting up means shaping new digits on every frame. A slow TV shows each reading as it comes.
+    val number = animateFloatAsState(mbps.toFloat(), if (Effects.simple) snap() else ease(if (live) 240 else Tokens.Motion.SlowMs), label = "number")
     val numberShown by animateFloatAsState(if (mbps > 0.0) 1f else 0.25f, ease(Tokens.Motion.StandardMs), label = "shown")
     Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
@@ -126,19 +133,26 @@ private fun Dial(mbps: Double, caption: String, live: Boolean) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedContent(caption, transitionSpec = { Swap }, label = "caption") {
+            Swap(caption) {
                 Text(it, style = Tokens.Type.Headline.style(Tokens.Colors.LabelSecondary))
             }
-            Text(
-                mbpsText(number.toDouble()),
-                style = DisplayStyle,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.graphicsLayer { alpha = numberShown },
-            )
+            Number(number, Modifier.fades { numberShown })
             Text("Mbps", style = Tokens.Type.Callout.style(Tokens.Colors.LabelTertiary))
         }
     }
+}
+
+/** The number in the dial. As wide as the dial whatever it says, so only the number itself is laid out again. */
+@Composable
+private fun Number(value: State<Float>, modifier: Modifier) {
+    val text by remember(value) { derivedStateOf { mbpsText(value.value.toDouble()) } }
+    Text(
+        text,
+        style = DisplayStyle.copy(textAlign = TextAlign.Center),
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** One finished measurement. Its name is bright while it is the one being measured. */
@@ -150,7 +164,7 @@ private fun Result(label: String, value: String?, unit: String, measuring: Boole
             style = Tokens.Type.Callout.style(if (measuring || value != null) Tokens.Colors.LabelSecondary else Tokens.Colors.LabelTertiary),
         )
         Box(Modifier.height(44.dp), contentAlignment = Alignment.BottomStart) {
-            AnimatedContent(value, transitionSpec = { Swap }, label = label) { v ->
+            Swap(value) { v ->
                 if (v != null) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(v, style = Tokens.Type.Title1.style(), modifier = Modifier.alignByBaseline())

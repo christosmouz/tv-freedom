@@ -25,6 +25,7 @@ const (
 	Voice     Category = "voice"     // always-available voice assistants
 	Bloat     Category = "bloat"     // preinstalled, harmless but unwanted
 	Google    Category = "google"    // Google account and store plumbing
+	Updater   Category = "updater"   // the maker's own firmware updater
 	Keep      Category = "keep"      // needed: do not remove
 )
 
@@ -40,6 +41,12 @@ const (
 	LevelOptional Level = "optional"
 	// LevelDegoogle: removed only in de-Google mode, always as a trial.
 	LevelDegoogle Level = "degoogle"
+	// LevelUpdates: removed only when the owner asks for no updates at all.
+	// Security fixes stop with it, so no other mode ever includes it.
+	LevelUpdates Level = "updates"
+	// LevelBuiltin: watches or reports, but also does a job the TV needs, so
+	// tvf never removes it. It is named so the owner knows it is there.
+	LevelBuiltin Level = "builtin"
 )
 
 // Entry is one known package.

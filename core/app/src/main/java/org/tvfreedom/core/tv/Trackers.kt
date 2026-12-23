@@ -4,9 +4,15 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.DnsResolver
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,7 +23,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.tvfreedom.core.BuildConfig
+import org.tvfreedom.core.voice.Assistant
 import java.io.File
+import java.net.InetAddress
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Blocks ads and trackers for every app on the TV, with Android's own
@@ -41,8 +51,14 @@ object Trackers {
 
     private val OFF = Choice("Off", "")
 
-    /** Public filtering servers, each run by the people named. Both answered on 2026-12-06. */
+    /**
+     * Public filtering servers, each run by the people named, who then see the
+     * names the TV asks for (Control D says it keeps no logs). On 2026-12-23 the
+     * first stopped Samba TV's and Alphonso's servers and the second only
+     * Alphonso's (https://controld.com/free-dns, "Ads & Tracking").
+     */
     private val SERVERS = listOf(
+        Choice("Control D", "p2.freedns.controld.com"),
         Choice("AdGuard DNS", "dns.adguard-dns.com"),
         Choice("Mullvad DNS", "adblock.dns.mullvad.net"),
     )
@@ -82,6 +98,33 @@ object Trackers {
         else -> current(context).name
     }
 
+    /** Names that only advertise or track. Where all of them are refused and an ordinary one is found, a filter is at work. */
+    private val REFUSED = listOf("doubleclick.net", "app-measurement.com", "googleadservices.com")
+
+    /** Whether these answers, given for [REFUSED] and for an ordinary name, come from a filter. */
+    internal fun filters(refusedFound: List<Boolean>, ordinaryFound: Boolean) = ordinaryFound && refusedFound.isNotEmpty() && refusedFound.none { it }
+
+    private class Tried(val network: Long, val at: Long, val filters: Boolean)
+    private var lastTried: Tried? = null
+
+    /**
+     * Whether the network the TV is on already filters: a blocker at home, on the
+     * router or behind a VPN. A server set here would take its place for no gain,
+     * and the names only that network knows would be lost. Asks the network four
+     * names, and remembers the answer for a while.
+     */
+    suspend fun networkFilters(context: Context): Boolean = withContext(Dispatchers.IO) {
+        if (current(context).host.isNotEmpty()) return@withContext false
+        val network = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle ?: return@withContext false
+        val now = SystemClock.elapsedRealtime()
+        lastTried?.let { if (it.network == network && now - it.at < 10 * 60_000) return@withContext it.filters }
+        val ordinary = found(context, "f-droid.org")
+        filters(if (ordinary) REFUSED.map { found(context, it) } else emptyList(), ordinary)
+            .also { if (ordinary) lastTried = Tried(network, now, it) }
+    }
+
+    private var told = false
+
     /** Moves to the next choice, checks that the TV still gets answers, and goes back when it does not. */
     fun next(context: Context) {
         if (busy || !allowed(context)) return
@@ -94,11 +137,21 @@ object Trackers {
         busy = true
         scope.launch {
             try {
+                // Said once. Whoever presses again wants it all the same.
+                if (before.host.isEmpty() && !told && networkFilters(ctx)) {
+                    told = true
+                    problem = "Your network does this already"
+                    return@launch
+                }
+                val home = homeName(ctx)
                 write(ctx, to)
                 if (to.host.isNotEmpty() && !withContext(Dispatchers.IO) { works(ctx, to.host) }) {
                     Log.w(TAG, "${to.host} did not answer, going back to ${before.host.ifEmpty { "off" }}")
                     write(ctx, before)
                     problem = "${to.name} did not answer"
+                } else if (to.host.isNotEmpty() && home != null && !finds(ctx, home)) {
+                    write(ctx, before)
+                    problem = "Your assistant was not found with it"
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "change failed: ${e.message}")
@@ -119,6 +172,64 @@ object Trackers {
             Settings.Global.putString(cr, HOST, choice.host)
             Settings.Global.putString(cr, MODE, "hostname")
         }
+    }
+
+    /** The filter used when the owner asks for one without naming it. */
+    val first: Choice get() = SERVERS.first()
+
+    /** One of the servers offered here, and not one the owner typed in. */
+    fun offered(host: String) = SERVERS.any { it.host == host }
+
+    /** True when the TV took [host] and still gets answers through it. For a change made elsewhere. */
+    suspend fun answers(context: Context, host: String): Boolean = withContext(Dispatchers.IO) { works(context, host) }
+
+    /**
+     * The name of the owner's assistant, when its address is a name that can be
+     * found now. With a filtering server set, Android asks that server for every
+     * name, and it does not know the ones only a home router or a VPN has.
+     * Addresses written as numbers need no name server.
+     */
+    suspend fun homeName(context: Context): String? {
+        val host = Uri.parse(Assistant.address(context)).host.orEmpty()
+        if (host.none { it.isLetter() } || ':' in host || host == "localhost") return null
+        return host.takeIf { finds(context, it) }
+    }
+
+    /** Whether the TV can turn [name] into an address. */
+    suspend fun finds(context: Context, name: String): Boolean = withContext(Dispatchers.IO) {
+        repeat(3) {
+            if (found(context, name)) return@withContext true
+            delay(2_500) // Android remembers a failed lookup for two seconds
+        }
+        false
+    }
+
+    /**
+     * One lookup, past Android's memory of earlier answers: right after the
+     * switch that would still say yes. Before Android 10 there is no way past it.
+     * A filter says no with 0.0.0.0, which can arrive here as 127.0.0.1.
+     */
+    fun found(context: Context, name: String): Boolean {
+        fun real(a: InetAddress) = !a.isAnyLocalAddress && !a.isLoopbackAddress
+        // Names in .local are asked of the devices at home, never of the filter.
+        if (Build.VERSION.SDK_INT < 29 || name.endsWith(".local")) return runCatching { InetAddress.getAllByName(name).any(::real) }.getOrDefault(false)
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        // Named, because with a VPN up Android takes "the usual one" for none at all.
+        val network = cm?.activeNetwork ?: return false
+        val home = if ('.' in name) emptyList() else cm.getLinkProperties(network)?.domains.orEmpty().split(' ', ',').filter { it.isNotBlank() }
+        return (home.map { "$name.$it" } + name).any { full -> ask(network, full).any(::real) }
+    }
+
+    @RequiresApi(29)
+    private fun ask(network: Network, name: String): List<InetAddress> {
+        val got = CompletableFuture<List<InetAddress>>()
+        return runCatching {
+            DnsResolver.getInstance().query(network, name, DnsResolver.FLAG_NO_CACHE_LOOKUP, { it.run() }, null, object : DnsResolver.Callback<List<InetAddress>> {
+                override fun onAnswer(answer: List<InetAddress>, rcode: Int) { got.complete(answer) }
+                override fun onError(error: DnsResolver.DnsException) { got.completeExceptionally(error) }
+            })
+            got.get(8, TimeUnit.SECONDS)
+        }.onFailure { Log.w(TAG, "lookup failed: $it") }.getOrDefault(emptyList())
     }
 
     /** True when the TV took the server and still has a working connection through it. */

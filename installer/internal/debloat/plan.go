@@ -29,7 +29,10 @@ type Options struct {
 	// Thorough also takes every optional package: preinstalled apps that do
 	// no harm but that nobody asked for. Still a trial, still undone by undo.
 	Thorough bool
-	Protect  []string // extra apps that must keep working
+	// NoUpdates also takes the maker's own firmware updater. Security fixes
+	// stop with it, so nothing else ever implies it.
+	NoUpdates bool
+	Protect   []string // extra apps that must keep working
 }
 
 // Step is one package to turn off.
@@ -78,10 +81,12 @@ func Build(st *State, opt Options) (*Plan, error) {
 	for p := range also {
 		e, ok := known.Lookup(p)
 		switch {
-		case !ok || e.Level == known.LevelNone:
+		case !ok || e.Level == known.LevelNone || e.Level == known.LevelBuiltin:
 			return nil, fmt.Errorf("%s is not something tvf removes. It only touches packages in its catalog", p)
 		case e.Level == known.LevelDegoogle && opt.Mode != Degoogle:
 			return nil, fmt.Errorf("%s is only removed in de-Google mode: add -mode degoogle", p)
+		case e.Level == known.LevelUpdates && !opt.NoUpdates:
+			return nil, fmt.Errorf("%s installs security fixes too. To turn it off anyway: add -no-updates", p)
 		}
 	}
 
@@ -105,7 +110,10 @@ func Build(st *State, opt Options) (*Plan, error) {
 
 	var candidates []known.Entry
 	for _, e := range known.Entries() {
-		if e.Level == known.LevelNone || !st.Installed[e.Package] {
+		if e.Level == known.LevelNone || e.Level == known.LevelBuiltin || !st.Installed[e.Package] {
+			continue
+		}
+		if e.Level == known.LevelUpdates && !opt.NoUpdates {
 			continue
 		}
 		if st.Disabled[e.Package] {

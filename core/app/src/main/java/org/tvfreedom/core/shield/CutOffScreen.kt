@@ -3,11 +3,6 @@ package org.tvfreedom.core.shield
 import android.app.Activity
 import android.net.VpnService
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -41,12 +36,12 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.TvApp
+import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Backdrop
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.Looks
 import org.tvfreedom.core.ui.PageHeader
 import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.ease
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.fadeEdges
 import org.tvfreedom.core.ui.requestWhenReady
@@ -173,18 +168,13 @@ private fun CutOffRow(c: Candidate, cut: Boolean, modifier: Modifier, onClick: (
                     else -> c.reason
                 }
                 // Only when there is something worth saying.
-                AnimatedContent(detail, transitionSpec = { fadeIn(ease(Tokens.Motion.StandardMs)) togetherWith fadeOut(ease(Tokens.Motion.FastMs)) }, label = "detail") { line ->
+                Swap(detail) { line ->
                     if (line != null) Text(line, style = Tokens.Type.Footnote.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.width(Tokens.Space.L))
             // The state, the same whether or not the row is selected. OK flips it.
-            AnimatedContent(
-                targetState = if (c.blocker != null) null else cut,
-                transitionSpec = { fadeIn(ease(Tokens.Motion.StandardMs)) togetherWith fadeOut(ease(Tokens.Motion.FastMs)) },
-                contentAlignment = Alignment.CenterEnd,
-                label = "state",
-            ) { state ->
+            Swap(if (c.blocker != null) null else cut, contentAlignment = Alignment.CenterEnd) { state ->
                 when (state) {
                     null -> Text("Not possible", style = Tokens.Type.Callout.style(secondary))
                     true -> Row(verticalAlignment = Alignment.CenterVertically) {

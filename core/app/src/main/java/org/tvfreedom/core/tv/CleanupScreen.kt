@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -77,9 +80,10 @@ fun CleanupScreen(onDone: () -> Unit) {
     val trial = Cleanup.trial
 
     suspend fun reload() {
+        Cleanup.settle(context)
         plan = withContext(Dispatchers.Default) { Cleanup.look(context) }
         if (TvShell.state == TvShell.State.Ready) {
-            val off = plan?.off.orEmpty().map { it.pkg }.toSet()
+            val off = plan?.run { off + updaters.filter { !it.enabled } }.orEmpty().map { it.pkg }.toSet()
             listed = Cleanup.listed().count { it in off }
         }
     }
@@ -102,6 +106,8 @@ fun CleanupScreen(onDone: () -> Unit) {
         }
     }
 
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { TvShell.questionClosed() } }
     LaunchedEffect(Unit) {
         reload()
         listening = TvShell.listening()
@@ -126,6 +132,7 @@ fun CleanupScreen(onDone: () -> Unit) {
     // The trial ran out: the TV has put everything back by itself.
     LaunchedEffect(trial != null && now >= trial.deadline) {
         if (trial != null && now >= trial.deadline) {
+            delay(6_000) // the TV's own timer goes first
             reload()
             note = "Time ran out, so the TV put everything back"
         }

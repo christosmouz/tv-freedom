@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -36,16 +37,21 @@ object RemoteMedia {
         val title = title(m)?.takeIf { it.isNotBlank() } ?: return JSONObject()
         val playing = s?.state == PlaybackState.STATE_PLAYING
         var position = s?.position ?: 0L
-        // A playing session reports where it was when it last spoke, so the time since is added.
-        if (playing && s != null) position += ((SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong()
         val duration = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        // A playing session reports where it was when it last spoke, so the time since is added.
+        var sure = true
+        if (playing && s != null) {
+            position += ((SystemClock.elapsedRealtime() - s.lastPositionUpdateTime - clocks.late(context, c.packageName)) * s.playbackSpeed).toLong()
+            // Past the end: that player's clock is off, and by how much is not known until it speaks again.
+            sure = position >= -2_000 && (duration <= 0 || position <= duration + 5_000)
+        }
         val pm = context.packageManager
         val app = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(c.packageName, 0)).toString() }.getOrDefault("")
         val seek = ((s?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO) != 0L && duration > 0
         return JSONObject().put("title", title)
             .put("artist", m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "")
             .put("app", app).put("playing", playing)
-            .put("position", position.coerceAtLeast(0)).put("duration", duration).put("seek", seek)
+            .put("position", if (sure) position.coerceAtLeast(0) else 0).put("duration", if (sure) duration else 0).put("seek", seek && sure)
             .put("art", art(m) != null)
             .also { o ->
                 val id = youtube(c.packageName, m)
@@ -54,6 +60,9 @@ object RemoteMedia {
             }
             .also { o -> if (debug) o.put("meta", JSONObject().also { j -> m?.keySet()?.forEach { k -> runCatching { m.getString(k) }.getOrNull()?.let { j.put(k, it.take(300)) } } }.put("package", c.packageName)) }
     }
+
+    private val clocks = PlayerClocks()
+    fun follow(context: Context) = clocks.follow(context)
 
     @Volatile var debug = false
 
@@ -139,6 +148,61 @@ object RemoteMedia {
         val c = controller(context) ?: return false
         c.transportControls.seekTo(position.coerceAtLeast(0))
         return true
+    }
+}
+
+/**
+ * How far behind each player's clock is.
+ *
+ * A session says where it was and when. Some players, the YouTube app among them, give that time on a clock that
+ * stops while the TV sleeps, which puts the place hours off. So the moment a change arrives is noted here, and the
+ * difference is kept for when nobody was listening.
+ */
+internal class PlayerClocks {
+    private val following = HashMap<MediaSession.Token, MediaController>()
+    private var started = false
+
+    fun follow(context: Context) {
+        if (started) return
+        started = true
+        val app = context.applicationContext
+        val manager = app.getSystemService(MediaSessionManager::class.java)
+        val listener = ComponentName(app, MediaListener::class.java)
+        val main = Handler(Looper.getMainLooper())
+        fun add(sessions: List<MediaController>?) = sessions.orEmpty().forEach { c ->
+            if (following.containsKey(c.sessionToken)) return@forEach
+            following[c.sessionToken] = c
+            c.registerCallback(object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) {
+                    if (state?.state == PlaybackState.STATE_PLAYING) heard(app, c.packageName, state.lastPositionUpdateTime, SystemClock.elapsedRealtime())
+                }
+                override fun onSessionDestroyed() { following.remove(c.sessionToken) }
+            }, main)
+        }
+        main.post {
+            started = runCatching {
+                manager.addOnActiveSessionsChangedListener({ add(it) }, listener, main)
+                add(manager.getActiveSessions(listener))
+            }.isSuccess
+        }
+    }
+
+    private val seen = HashMap<String, Long>()
+
+    private fun heard(context: Context, pkg: String, said: Long, now: Long) {
+        // The same moment told again says nothing new.
+        if (said <= 0 || seen.put(pkg, said) == said) return
+        val late = behind(said, now)
+        if (late != late(context, pkg)) prefs(context).edit().putLong("late:$pkg", late).apply()
+    }
+
+    fun late(context: Context, pkg: String): Long = prefs(context).getLong("late:$pkg", 0)
+
+    private fun prefs(context: Context) = context.getSharedPreferences("tvf_clocks", Context.MODE_PRIVATE)
+
+    companion object {
+        /** A change takes a moment to arrive; only more than that means another clock. */
+        fun behind(said: Long, now: Long): Long = (now - said).let { if (it in -5_000..5_000) 0 else it }
     }
 }
 

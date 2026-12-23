@@ -3,5 +3,7 @@
     <application>
         <!-- Debug builds only. A pretend music player for testing the screensaver. -->
         <receiver android:name=".debug.FakePlayer" android:exported="true" />
+        <!-- Draws app icons for the catalog, see IconMaker.kt. -->
+        <receiver android:name=".debug.IconMaker" android:exported="true" />
     </application>
 </manifest>

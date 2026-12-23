@@ -1,30 +1,17 @@
 package org.tvfreedom.core.home
 
-import androidx.compose.animation.AnimatedContent
+import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.launch
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -56,15 +43,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -73,12 +57,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import org.tvfreedom.core.data.Prefs
@@ -103,15 +89,17 @@ import org.tvfreedom.core.ui.Ease
 import org.tvfreedom.core.ui.Glide
 import org.tvfreedom.core.weather.describe
 import androidx.compose.animation.core.LinearEasing
+import org.tvfreedom.core.ui.Effects
+import org.tvfreedom.core.ui.PageSwitch
+import org.tvfreedom.core.ui.SurfaceMotion
+import org.tvfreedom.core.ui.fades
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.Looks
 import org.tvfreedom.core.ui.fadeEdges
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.ControlHeight
-import org.tvfreedom.core.ui.PageHeader
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.ease
-import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.TvfIconButton
 import org.tvfreedom.core.ui.style
@@ -119,6 +107,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val FAVORITE_WIDTH = 196.dp
 
@@ -169,20 +158,21 @@ fun HomeScreen(
         page = Page.Home
     }
 
+    // A wash of the highlighted app's own colour, so the room changes with what you are on.
+    var tint by remember { mutableStateOf(NEUTRAL_TINT) }
+    val glow = animateColorAsState(
+        if (prefs.wash && page == Page.Home) tint else tint.copy(alpha = 0f),
+        // The whole screen changes with it, so a slow TV waits until the highlight rests.
+        if (Effects.simple) ease(Tokens.Motion.StandardMs, 220) else ease(GLOW_MS),
+        label = "glow",
+    )
+    // Home arrives in three beats the first time it shows. Coming back to it is a page change like any other.
+    val appear = remember { Animatable(if (Effects.simple) 1f else 0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(ARRIVE_MS, easing = LinearEasing)) }
+
     // One backdrop under every page, so nothing dips to black while pages change.
-    Backdrop(Looks.byId(prefs.look)) {
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = {
-                // Going in, the new page rises towards you. Coming back, it settles away.
-                val forward = targetState.depth > initialState.depth
-                (fadeIn(ease(Tokens.Motion.StandardMs, 60)) +
-                    scaleIn(ease(Tokens.Motion.SlowMs), initialScale = if (forward) 0.96f else 1.04f)) togetherWith
-                    (fadeOut(ease(Tokens.Motion.FastMs)) +
-                        scaleOut(ease(Tokens.Motion.StandardMs), targetScale = if (forward) 1.04f else 0.96f))
-            },
-            label = "page",
-        ) { current ->
+    Backdrop(Looks.byId(prefs.look), glow = { glow.value }) {
+        PageSwitch(page, Modifier.fillMaxSize(), back = { from, to -> to.depth < from.depth }) { current ->
             when (current) {
                 Page.Settings -> SettingsScreen(
                     place = place,
@@ -199,6 +189,10 @@ fun HomeScreen(
                             Open.Cleanup -> Page.Cleanup
                             Open.Report -> Page.Report
                             Open.Remote -> Page.Remote
+                            Open.Control -> Page.Control
+                            Open.Server -> Page.Server
+                            Open.Assistant -> Page.Assistant
+                            Open.Services -> Page.Services
                         }
                     },
                     onLaunch = onLaunch,
@@ -216,6 +210,10 @@ fun HomeScreen(
                 Page.Cleanup -> org.tvfreedom.core.tv.CleanupScreen(onDone = { page = Page.Settings })
                 Page.Report -> org.tvfreedom.core.tv.ReportScreen(onDone = { page = Page.Settings })
                 Page.Remote -> org.tvfreedom.core.remote.RemoteScreen(onDone = { page = Page.Settings })
+                Page.Control -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.ControlPage(null, it, it) }
+                Page.Server -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.ServerPage(null, real, it, it) }
+                Page.Assistant -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.AssistantPage(it) }
+                Page.Services -> org.tvfreedom.core.services.ServicesScreen(apps = real, onLaunch = onLaunch, onDone = { page = Page.Settings })
                 Page.Home -> HomeContent(
                     prefs = prefs,
                     favorites = favorites,
@@ -227,7 +225,11 @@ fun HomeScreen(
                         page = Page.Settings
                     },
                     onLaunch = onLaunch,
-                    onActive = { lastUsed = it.packageName },
+                    appear = { appear.value },
+                    onActive = {
+                        tint = it.tint
+                        lastUsed = it.packageName
+                    },
                     requesterFor = ::requesterFor,
                     firstFocus = { requesters[lastUsed] ?: firstTile },
                 )
@@ -235,8 +237,23 @@ fun HomeScreen(
         }
     }
 
+    // Tells Android when Home is ready to use, not just on screen. `adb logcat -s ActivityTaskManager` shows the time.
+    val activity = LocalContext.current as? Activity
+    LaunchedEffect(apps.isNotEmpty()) {
+        if (apps.isEmpty()) return@LaunchedEffect
+        withFrameNanos { }
+        activity?.reportFullyDrawn()
+    }
     LaunchedEffect(apps.isNotEmpty(), favorites.isEmpty()) {
         if (apps.isNotEmpty() && page == Page.Home) (requesters[lastUsed] ?: firstTile).requestWhenReady()
+    }
+    // Hands the artwork to the graphics chip a piece at a time, before a scroll needs all of a row at once.
+    LaunchedEffect(shown, resumes) {
+        delay(600)
+        for (app in shown) {
+            (app.banner ?: app.icon ?: continue).prepareToDraw()
+            delay(16)
+        }
     }
     // Coming back from an app: put the highlight where it was, so the first
     // press on the remote moves instead of being spent on waking focus up.
@@ -259,44 +276,22 @@ private fun HomeContent(
     rows: List<List<TvApp>>,
     onMenu: () -> Unit,
     onLaunch: (TvApp) -> Unit,
+    appear: () -> Float,
     onActive: (TvApp) -> Unit,
     requesterFor: (TvApp, Boolean) -> FocusRequester,
     firstFocus: () -> FocusRequester,
 ) {
     // Coming back from a page: the highlight returns to the tile it was on.
     LaunchedEffect(Unit) { if (rows.isNotEmpty() || favorites.isNotEmpty()) firstFocus().requestWhenReady() }
-    // The screen arrives in three beats: the time, the favorites, the rest.
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(ARRIVE_MS, easing = LinearEasing)) }
+    // Three beats: the time, the favorites, the rest.
     fun Modifier.arrives(beat: Int): Modifier = graphicsLayer {
-        val t = Ease.transform(((appear.value - beat * 0.16f) / 0.68f).coerceIn(0f, 1f))
+        val t = Ease.transform(((appear() - beat * 0.16f) / 0.68f).coerceIn(0f, 1f))
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         alpha = t
-        translationY = (1f - t) * 18.dp.toPx()
+        translationY = ((1f - t) * 18.dp.toPx()).roundToInt().toFloat()
     }
 
-    // A wash of the highlighted app's own colour, so the room changes with what you are on.
-    var tint by remember { mutableStateOf(NEUTRAL_TINT) }
-    val glow = animateColorAsState(tint, ease(GLOW_MS), label = "glow")
-    val active: (TvApp) -> Unit = {
-        tint = it.tint
-        onActive(it)
-    }
-
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            if (!prefs.wash) return@drawBehind
-            val c = glow.value
-            drawRect(
-                Brush.radialGradient(
-                    0f to c.copy(alpha = 0.42f),
-                    0.5f to c.copy(alpha = 0.14f),
-                    1f to Color.Transparent,
-                    center = Offset(size.width * 0.5f, size.height * 1.05f),
-                    radius = size.width * 0.62f,
-                ),
-            )
-        },
-    ) {
+    Box(Modifier.fillMaxSize()) {
         Glide(pivot = ROW_LINE) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().fadeEdges(top = Tokens.Space.SafeY, bottom = Tokens.Space.Xl),
@@ -319,7 +314,7 @@ private fun HomeContent(
                                         modifier = Modifier.width(FAVORITE_WIDTH),
                                         focusRequester = requesterFor(app, i == 0),
                                         onClick = { onLaunch(app) },
-                                        onActive = { active(app) },
+                                        onActive = { onActive(app) },
                                     )
                                 }
                             }
@@ -343,7 +338,7 @@ private fun HomeContent(
                                 modifier = Modifier.weight(1f),
                                 focusRequester = requesterFor(app, favorites.isEmpty() && r == 0 && c == 0),
                                 onClick = { onLaunch(app) },
-                                onActive = { active(app) },
+                                onActive = { onActive(app) },
                             )
                         }
                         // Keep a short last row on the same grid as the full ones.
@@ -360,10 +355,14 @@ private fun HomeContent(
 private fun Hero(prefs: Prefs, inputs: List<TvApp>, onLaunch: (TvApp) -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
     val now by rememberNow()
     // Asks again every few minutes; a fetch only happens when the report is twenty minutes old.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(prefs.weatherPlace) {
-        while (true) {
-            Weather.refresh(prefs)
-            delay(5 * 60_000L)
+        // Only while Home is in front: another app has the TV's connection to itself.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                Weather.refresh(prefs)
+                delay(5 * 60_000L)
+            }
         }
     }
     Row(
@@ -418,7 +417,7 @@ private fun Hero(prefs: Prefs, inputs: List<TvApp>, onLaunch: (TvApp) -> Unit, o
             Box {
                 TvfIconButton(Icons.Rounded.Settings, "Settings", onMenu)
                 // A dot on the gear while something in Settings wants attention.
-                if (Updates.available.isNotEmpty() || org.tvfreedom.core.tv.Cleanup.returnedCount > 0) {
+                if (Updates.available.isNotEmpty() || org.tvfreedom.core.tv.Cleanup.returnedCount > 0 || org.tvfreedom.core.tv.Cleanup.trial != null) {
                     Box(Modifier.align(Alignment.TopEnd).padding(2.dp).width(10.dp).height(10.dp).clip(CircleShape).background(Tokens.Colors.Protected))
                 }
             }
@@ -446,12 +445,8 @@ private fun InputsMenu(inputs: List<TvApp>, onLaunch: (TvApp) -> Unit) {
                 LaunchedEffect(Unit) { first.requestWhenReady() }
                 Column(
                     Modifier
-                        .graphicsLayer {
-                            alpha = shown.value
-                            scaleX = 0.94f + 0.06f * shown.value
-                            scaleY = 0.94f + 0.06f * shown.value
-                            transformOrigin = TransformOrigin(1f, 0f)
-                        }
+                        .fades { shown.value }
+                        .graphicsLayer { translationY = ((shown.value - 1f) * 10.dp.toPx()).roundToInt().toFloat() }
                         .width(300.dp)
                         .clip(RoundedCornerShape(Tokens.Radius.Card))
                         .background(Tokens.Colors.SurfaceRaised)
@@ -519,17 +514,9 @@ fun AppTile(
     onActive: () -> Unit = {},
     badge: @Composable BoxScope.() -> Unit = {},
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val hovered by interaction.collectIsHoveredAsState()
-    val labelShown by animateFloatAsState(
-        if (focused || hovered) 1f else 0f,
-        ease(Tokens.Motion.StandardMs),
-        label = "label",
-    )
+    val motion = remember { SurfaceMotion() }
     // Scroll far enough to show the label too, not just the artwork.
     val whole = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused) { if (focused) whole.bringIntoView() }
 
     Column(modifier.bringIntoViewRequester(whole)) {
         FocusSurface(
@@ -541,7 +528,8 @@ fun AppTile(
             color = Tokens.Colors.Surface,
             lift = true,
             onActive = onActive,
-            interaction = interaction,
+            onFocused = { whole.bringIntoView() },
+            motion = motion,
         ) {
             when {
                 app.brand != null -> Row(
@@ -599,10 +587,7 @@ fun AppTile(
             style = Tokens.Type.Footnote.style(Tokens.Colors.Label),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = Tokens.Space.S).graphicsLayer {
-                alpha = labelShown
-                translationY = (1f - labelShown) * -4.dp.toPx()
-            },
+            modifier = Modifier.padding(top = Tokens.Space.S).fades { motion.light.value },
         )
     }
 }
@@ -622,8 +607,15 @@ fun BoxScope.CheckBadge() {
     }
 }
 
+/** A page of setup, opened from Settings: Back leads to where it came from. */
+@Composable
+private fun PageFromSettings(onDone: () -> Unit, page: @Composable (() -> Unit) -> Unit) {
+    BackHandler(onBack = onDone)
+    page(onDone)
+}
+
 private enum class Page {
-    Home, Settings, YourApps, Store, Updates, CutOff, Weather, Speed, Cleanup, Report, Remote;
+    Home, Settings, YourApps, Store, Updates, CutOff, Weather, Speed, Cleanup, Report, Remote, Control, Server, Assistant, Services;
 
     /** Home, then Settings, then the pages Settings opens. */
     val depth get() = minOf(ordinal, 2)

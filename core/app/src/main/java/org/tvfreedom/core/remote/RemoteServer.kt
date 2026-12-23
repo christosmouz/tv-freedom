@@ -3,6 +3,7 @@ package org.tvfreedom.core.remote
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -14,9 +15,12 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import org.tvfreedom.core.home.HomeKeyService
+import org.tvfreedom.core.tv.TvShell
 import org.tvfreedom.core.home.TvApp
 import org.tvfreedom.core.home.loadApps
 import org.tvfreedom.core.voice.Assistant
+import org.tvfreedom.core.voice.PhoneQuestions
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -49,6 +53,7 @@ import kotlin.concurrent.thread
 object RemoteServer {
     private const val TAG = "tvf-remote"
     const val PORT = 8770
+
     private const val PREFS = "tvf_remote"
     private const val COOKIE = "tvf"
     private const val MAX_BODY = 8 * 1024
@@ -85,7 +90,28 @@ object RemoteServer {
         "volup" to 24, "voldown" to 25, "mute" to 164, "power" to 26, "enter" to 66, "delete" to 67, "menu" to 82,
     )
 
+    /** Buttons that can be held: how many milliseconds apart the steps get at most speed, or 0 for one long press. */
+    private val HOLDS = mapOf("up" to 80, "down" to 80, "left" to 80, "right" to 80, "volup" to 110, "voldown" to 110, "ok" to 0)
+
     @Volatile private var lastPress = 0L
+
+    /** Whether the TV has a text box open, so the phone can offer its keyboard. Looked up only after something was pressed. */
+    @Volatile private var typing = false
+    @Volatile private var typingAt = 0L
+    private val looking = java.util.concurrent.atomic.AtomicBoolean()
+    private fun textBoxOpen(): Boolean {
+        val now = System.currentTimeMillis()
+        if (TvShell.state != TvShell.State.Ready) return false
+        if ((now - lastPress < 6_000 || typing && now - typingAt > 8_000) && looking.compareAndSet(false, true)) {
+            kotlin.concurrent.thread(isDaemon = true) {
+                try {
+                    typing = runBlocking { TvShell.run("dumpsys input_method | grep -c mInputShown=true") }.text.trim() == "1"
+                    typingAt = System.currentTimeMillis()
+                } finally { looking.set(false) }
+            }
+        }
+        return typing
+    }
 
     /** True when a phone pressed a button a moment ago, so the press the TV just saw was likely the phone's. */
     fun pressedJustNow() = System.currentTimeMillis() - lastPress < 2_000
@@ -105,14 +131,18 @@ object RemoteServer {
         code = "%06d".format(random.nextInt(1_000_000))
     }
 
+    /** What the TV shows as a square to scan: the page at [address] with the code in it, so nothing is typed on the phone. */
+    fun scanLink(address: String): String = address.trimEnd('/') + (code?.let { "/#c=$it" } ?: "")
+
     fun hideCode() {
         code = null
     }
 
     fun forgetPhones(context: Context) {
         // The assistant's key goes with them: "forget" leaves nothing that can still press buttons.
-        prefs(context).edit().remove("phones").remove("assistants").apply()
+        prefs(context).edit().remove("phones").remove("assistants").remove("send").apply()
         paired = 0
+        Mirror.dropAll()
     }
 
     fun start(context: Context) {
@@ -120,6 +150,7 @@ object RemoteServer {
         val ctx = context.applicationContext
         paired = hashes(ctx).size
         Assistant.load(ctx)
+        RemoteMedia.follow(ctx)
         val s = runCatching { ServerSocket(PORT) }.getOrElse {
             Log.w(TAG, "port $PORT is taken: ${it.message}")
             return
@@ -141,8 +172,10 @@ object RemoteServer {
     }
 
     private const val MAX_FILE = 700L * 1024 * 1024
+    private const val MAX_SOUND = 44 + 30 * 16_000 * 2 // thirty seconds of speech
+    private const val MAX_QUESTION = 500
 
-    private class Request(val method: String, val path: String, val query: String, val headers: Map<String, String>, val body: String, val saved: Boolean = false)
+    private class Request(val method: String, val path: String, val query: String, val headers: Map<String, String>, val body: String, val saved: Boolean = false, val sound: ByteArray? = null)
 
     private fun readLine(input: InputStream): String? {
         val out = ByteArrayOutputStream()
@@ -185,7 +218,10 @@ object RemoteServer {
             return Request(first[0], path, "", headers, "", saved = true)
         }
         val length = headers["content-length"]?.toIntOrNull() ?: 0
-        if (length > MAX_BODY) return null
+        // A spoken question may be longer than anything else that is sent, but only from a paired phone.
+        val sound = first[0] == "POST" && path == "/api/ask" && headers["content-type"].orEmpty().startsWith("audio/wav")
+        if (sound && (!homeName(headers["host"]) || who(context, headers) != Who.Phone || headers["x-tvf"] != "1")) return null
+        if (length > (if (sound) MAX_SOUND else MAX_BODY) || length < 0) return null
         val body = ByteArray(length)
         var got = 0
         while (got < length) {
@@ -193,10 +229,12 @@ object RemoteServer {
             if (r < 0) return null
             got += r
         }
+        if (sound) return Request(first[0], path, "", headers, "", sound = body)
         return Request(first[0], first[1].substringBefore('?'), first[1].substringAfter('?', ""), headers, String(body))
     }
 
-    private class Reply(val status: Int, val type: String, val body: ByteArray, val cookie: String? = null, val cache: Boolean = false)
+    /** [live] is for an answer without an end: it is given the connection and keeps writing until the phone leaves. */
+    private class Reply(val status: Int, val type: String, val body: ByteArray, val cookie: String? = null, val cache: Boolean = false, val live: ((Socket) -> Unit)? = null)
 
     private fun json(status: Int, o: JSONObject, cookie: String? = null) = Reply(status, "application/json", o.toString().toByteArray(), cookie)
     private fun ok() = json(200, JSONObject().put("ok", true))
@@ -209,6 +247,7 @@ object RemoteServer {
         val output = c.getOutputStream()
         while (true) {
             val request = read(context, input) ?: break
+            if (request.path == "/api/glide" && mayGlide(context, request)) return@use PadLine.serve(c, input, request.headers.getValue("sec-websocket-key"))
             val reply = runCatching { answer(context, request, c.inetAddress.hostAddress.orEmpty()) }
                 .getOrElse {
                     Log.w(TAG, "request failed: ${it.message}")
@@ -217,17 +256,25 @@ object RemoteServer {
             val head = buildString {
                 append("HTTP/1.1 ${reply.status} ${if (reply.status == 200) "OK" else "Error"}\r\n")
                 append("Content-Type: ${reply.type}\r\n")
-                append("Content-Length: ${reply.body.size}\r\n")
-                append(if (reply.cache) "Cache-Control: private, max-age=86400\r\n" else "Cache-Control: no-store\r\n")
+                // No length means "until the connection closes", which also makes proxies pass each piece on at once.
+                if (reply.live == null) append("Content-Length: ${reply.body.size}\r\n")
+                append(if (reply.cache) "Cache-Control: private, max-age=86400\r\n" else if (reply.live != null) "Cache-Control: no-store, no-transform\r\nX-Accel-Buffering: no\r\n" else "Cache-Control: no-store\r\n")
                 append("X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n")
                 reply.cookie?.let { append("Set-Cookie: $COOKIE=$it; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict\r\n") }
-                append("Connection: keep-alive\r\n\r\n")
+                append(if (reply.live == null) "Connection: keep-alive\r\n\r\n" else "Connection: close\r\n\r\n")
             }
             output.write(head.toByteArray())
+            if (reply.live != null) return@use reply.live.invoke(c)
             output.write(reply.body)
             output.flush()
         }
     }
+
+    /** The touch pad's open line. A browser cannot add our header to one, but it says truthfully which page opened it. */
+    private fun mayGlide(context: Context, r: Request): Boolean =
+        r.method == "GET" && r.headers["upgrade"].equals("websocket", ignoreCase = true) && r.headers["sec-websocket-key"] != null &&
+            homeName(r.headers["host"]) && r.headers["host"] != null && r.headers["origin"].orEmpty().substringAfter("://") == r.headers["host"] &&
+            who(context, r.headers) == Who.Phone && RemoteInput.ready && RemoteInput.hasPointer
 
     private enum class Who { Phone, Assistant }
 
@@ -267,6 +314,13 @@ object RemoteServer {
         if (!homeName(r.headers["host"])) return fail(403, "Open the remote by the address the TV shows")
         if (r.method == "GET" && (r.path == "/" || r.path == "/index.html")) {
             return Reply(200, "text/html; charset=utf-8", context.assets.open("remote/index.html").use { it.readBytes() })
+        }
+        if (r.method == "GET" && r.path == "/screen.js") {
+            return Reply(200, "text/javascript; charset=utf-8", context.assets.open("remote/screen.js").use { it.readBytes() })
+        }
+        // The iPhone shortcut that puts Send to TV in every Share menu. The same file for everyone: it asks for the TV's address.
+        if (r.method == "GET" && r.path == "/Send%20to%20TV.shortcut") {
+            return Reply(200, "application/octet-stream", context.assets.open("remote/send-to-tv.shortcut").use { it.readBytes() })
         }
         if (r.method == "GET" && r.path == "/icon.png") return Reply(200, "image/png", icon, cache = true)
         if (!r.path.startsWith("/api/")) return fail(404, "Nothing here")
@@ -311,20 +365,21 @@ object RemoteServer {
                 return json(200, JSONObject().put("ok", true), cookie = key)
             }
         }
+        if (r.method == "GET" && r.path == "/api/send") return shared(context, r.query)
         val who = who(context, r.headers) ?: return fail(401, "pair")
-        // Keys and the assistant's own settings are for a phone the owner paired by hand.
-        if (who != Who.Phone && (r.path == "/api/token" || r.path.startsWith("/api/assistant"))) return fail(403, "Only a paired phone can do that")
+        // Keys, the assistant's own settings and questions to it are for a phone the owner paired by hand.
+        if (who != Who.Phone && (r.path == "/api/token" || r.path.startsWith("/api/assistant") || r.path.startsWith("/api/ask"))) return fail(403, "Only a paired phone can do that")
 
         return when {
             r.method == "GET" && r.path == "/api/state" -> {
                 val list = JSONArray()
                 val favorites = favorites(context)
                 appList(context).forEach {
-                    list.put(JSONObject().put("id", it.packageName).put("name", it.label).put("favorite", it.packageName in favorites))
+                    list.put(JSONObject().put("id", it.packageName).put("name", it.label).put("favorite", it.packageName in favorites).put("mine", removable(context, it.packageName)))
                 }
                 // Proof that a link was made on this phone's own remote page: other sites cannot read it, so they cannot forge one.
                 val shortcut = sha("shortcut:" + presented(r.headers)).take(24)
-                json(200, JSONObject().put("name", tvName(context)).put("ready", RemoteInput.ready).put("apps", list).put("sleep", SleepTimer.left()).put("shortcut", shortcut))
+                json(200, JSONObject().put("name", tvName(context)).put("ready", RemoteInput.ready).put("apps", list).put("sleep", SleepTimer.left()).put("shortcut", shortcut).apply { if (who == Who.Phone) put("send", sendKey(context)) })
             }
             r.method == "GET" && r.path == "/api/picture" -> {
                 val id = r.query.split('&').firstOrNull { it.startsWith("id=") }?.substringAfter('=').orEmpty()
@@ -332,18 +387,31 @@ object RemoteServer {
                 Reply(200, "image/png", bytes, cache = true)
             }
             r.method == "POST" && r.path == "/api/key" -> {
-                val name = JSONObject(r.body).optString("key")
+                val arrived = SystemClock.elapsedRealtime()
+                val o = JSONObject(r.body)
                 lastPress = System.currentTimeMillis()
-                // Home opens this home screen whatever the TV does with its own Home button.
-                if (name == "home") {
-                    return if (runBlocking { RemoteInput.shell(context, "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n ${context.packageName}/.home.HomeActivity") }) ok() else notReady(context)
-                }
-                // The screensaver: Android 13 and later have a command for it, older ones a small system screen.
-                if (name == "screensaver") {
-                    return if (runBlocking { RemoteInput.shell(context, "cmd dreams start-dreaming 2>/dev/null || am start -n com.android.systemui/.Somnambulator") }) ok() else notReady(context)
-                }
-                val code = KEYS[name] ?: return fail(400, "No such button")
-                if (RemoteInput.key(code)) ok() else notReady(context)
+                if (o.has("lane")) presses(context, r, o, arrived) else press(context, o.optString("key"))
+            }
+            // The phone's touch pad: how far the finger went since the last time, and what the button does after it.
+            r.method == "POST" && r.path == "/api/pointer" -> {
+                val o = JSONObject(r.body)
+                lastPress = System.currentTimeMillis()
+                if (!RemoteInput.ready) return notReady(context)
+                if (!RemoteInput.hasPointer) return fail(409, "This TV does not allow a pointer")
+                if (RemoteInput.pointer(o.optInt("x"), o.optInt("y"), o.optInt("w"), o.optString("b"))) ok() else notReady(context)
+            }
+            // A touch on the live picture: the same spot on the TV, from 0 to 1 across and down.
+            r.method == "POST" && r.path == "/api/touch" -> {
+                val o = JSONObject(r.body)
+                val x = o.optDouble("x", -1.0)
+                val y = o.optDouble("y", -1.0)
+                if (x !in 0.0..1.0 || y !in 0.0..1.0) return fail(400, "Outside the screen")
+                lastPress = System.currentTimeMillis()
+                if (!RemoteInput.ready) return notReady(context)
+                val size = android.graphics.Point()
+                @Suppress("DEPRECATION")
+                context.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0).getRealSize(size)
+                if (RemoteInput.touch((x * (size.x - 1)).toInt(), (y * (size.y - 1)).toInt())) ok() else notReady(context)
             }
             // The TV's screen as one small picture. The phone asks again as soon as it has drawn the last one.
             r.method == "GET" && r.path == "/api/screen" -> {
@@ -352,9 +420,36 @@ object RemoteServer {
                 val bytes = Mirror.frame(context, width) ?: return fail(503, "The TV could not show its screen")
                 Reply(200, "image/jpeg", bytes)
             }
+            // The same, live: one answer that goes on for as long as the phone looks. See ScreenPacket for what is in it.
+            r.method == "GET" && r.path == "/api/screen/live" -> {
+                // Another site cannot set this header, so it cannot make the TV film for nobody.
+                if (r.headers["x-tvf"] != "1") return fail(403, "Not from the remote page")
+                val asked = r.query.split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+                val id = asked["id"].orEmpty()
+                if (!VIEWER.matches(id)) return fail(400, "No name for this viewer")
+                val width = asked["w"]?.toIntOrNull() ?: 640
+                if (!RemoteInput.ready) return notReady(context)
+                if (!Mirror.prepare(context)) return fail(503, "The TV could not show its screen")
+                Reply(200, "application/octet-stream", ByteArray(0), live = { c ->
+                    // A small buffer here, so that a slow link is noticed and not hidden.
+                    c.sendBufferSize = 128 * 1024
+                    Mirror.watch(context, id, width, asked["as"] != "jpeg", c.getOutputStream()) { runCatching { c.close() } }
+                })
+            }
+            r.method == "POST" && r.path == "/api/screen/ack" -> {
+                val o = JSONObject(r.body)
+                if (o.optBoolean("bye")) {
+                    Mirror.leave(o.optString("id"))
+                    return ok()
+                }
+                val width = if (o.has("w")) o.optInt("w", 640) else null
+                if (Mirror.heard(o.optString("id"), o.optInt("seq"), width, o.optBoolean("whole"))) ok() else fail(410, "This picture has ended")
+            }
             r.method == "GET" && r.path == "/api/now" -> {
+                RemoteMedia.follow(context)
                 RemoteMedia.debug = r.query == "meta"
-                json(200, RemoteMedia.now(context, r.query == "watch").put("sleep", SleepTimer.left()))
+                json(200, RemoteMedia.now(context, r.query == "watch").put("sleep", SleepTimer.left()).put("browser", HomeKeyService.front in org.tvfreedom.core.services.Browsers.packages)
+                    .put("front", HomeKeyService.front.orEmpty()).put("typing", textBoxOpen()))
             }
             r.method == "GET" && r.path == "/api/art" -> {
                 val bytes = RemoteMedia.picture(context) ?: return fail(404, "No picture")
@@ -379,7 +474,7 @@ object RemoteServer {
             }
             // The owner's assistant: where the TV sends what it heard, and the key the assistant uses to drive the TV.
             r.method == "GET" && r.path == "/api/assistant" -> {
-                json(200, JSONObject().put("url", Assistant.address(context)).put("ready", Assistant.ready).put("key", assistants(context).isNotEmpty()))
+                json(200, JSONObject().put("url", Assistant.address(context)).put("name", Assistant.name).put("ready", Assistant.ready).put("key", assistants(context).isNotEmpty()))
             }
             r.method == "POST" && r.path == "/api/assistant" -> {
                 val o = JSONObject(r.body.ifEmpty { "{}" })
@@ -395,8 +490,32 @@ object RemoteServer {
                 if (token.isEmpty() && !Assistant.ready) return fail(400, "Type the key your assistant expects")
                 if (token.isNotEmpty() && !ASSISTANT_TOKEN.matches(token)) return fail(400, "The key needs 16 or more letters and numbers, with no spaces")
                 Assistant.set(context, url, token)
+                if (o.has("name")) Assistant.rename(context, o.optString("name"))
                 ok()
             }
+            // A question for the owner's assistant. The answer can take minutes, so it is not waited for here: the phone asks for it.
+            r.method == "POST" && r.path == "/api/ask" -> {
+                val phone = sha(presented(r.headers).orEmpty())
+                val o = if (r.sound == null) JSONObject(r.body.ifEmpty { "{}" }) else JSONObject()
+                if (o.optBoolean("stop")) {
+                    PhoneQuestions.stop(phone)
+                    return ok()
+                }
+                if (!Assistant.ready) return fail(409, "No assistant is connected")
+                val text = o.optString("text").trim().take(MAX_QUESTION)
+                val id = when {
+                    r.sound != null -> {
+                        if (r.sound.size <= 44 || !String(r.sound, 0, 4, Charsets.US_ASCII).equals("RIFF")) return fail(400, "That recording cannot be read")
+                        PhoneQuestions.ask(phone) { Assistant.ask(r.sound, r.headers["x-voice"] == "1", it) }
+                    }
+                    text.isEmpty() -> return fail(400, "Nothing was asked")
+                    else -> PhoneQuestions.ask(phone) { Assistant.ask(text, o.optBoolean("voice"), it) }
+                } ?: return fail(409, "Still working on the last question")
+                json(200, JSONObject().put("id", id))
+            }
+            r.method == "GET" && r.path == "/api/ask" -> json(200, PhoneQuestions.state(sha(presented(r.headers).orEmpty())))
+            r.method == "GET" && r.path == "/api/ask/audio" ->
+                PhoneQuestions.audio(sha(presented(r.headers).orEmpty()))?.let { Reply(200, "audio/wav", it) } ?: fail(404, "No recording")
             // A new key for the assistant. The one before it stops working, and it is shown this once.
             r.method == "POST" && r.path == "/api/assistant/key" -> {
                 val key = newKey()
@@ -415,9 +534,10 @@ object RemoteServer {
             r.method == "GET" && r.path == "/api/store" -> {
                 val list = JSONArray()
                 org.tvfreedom.core.store.Catalog.apps
-                    .filter { it.listed && it.source !is org.tvfreedom.core.store.Source.Store }
+                    .filter { it.listed }
                     .forEach { a ->
-                        val o = JSONObject().put("id", a.pkg).put("name", a.name).put("blurb", a.blurb)
+                        val o = JSONObject().put("id", a.pkg).put("name", a.name).put("blurb", a.blurb).put("shelf", a.group).put("mb", a.mb)
+                            .put("store", a.source is org.tvfreedom.core.store.Source.Store)
                             .put("installed", runCatching { context.packageManager.getPackageInfo(a.pkg, 0) }.isSuccess)
                         when (val s = org.tvfreedom.core.store.Installer.states[a.pkg]) {
                             is org.tvfreedom.core.store.InstallState.Downloading -> o.put("state", "Downloading").put("progress", s.fraction?.let { (it * 100).toInt() } ?: -1)
@@ -428,12 +548,34 @@ object RemoteServer {
                         }
                         list.put(o)
                     }
-                json(200, JSONObject().put("apps", list))
+                json(200, JSONObject().put("apps", list).put("shelves", JSONArray(org.tvfreedom.core.store.Shelf.all)))
+            }
+            // The icon of an app that is not on the TV yet. They ship with this app, so nothing is fetched.
+            r.method == "GET" && r.path == "/api/icon" -> {
+                val id = r.query.split('&').firstOrNull { it.startsWith("id=") }?.substringAfter('=').orEmpty()
+                val app = org.tvfreedom.core.store.Catalog.apps.firstOrNull { it.pkg == id } ?: return fail(404, "No picture")
+                val bytes = runCatching { context.assets.open("icons/${app.pkg}.webp").use { it.readBytes() } }.getOrNull() ?: return fail(404, "No picture")
+                Reply(200, "image/webp", bytes, cache = true)
+            }
+            // Only what the owner could remove from Settings too: never a part of the TV, never this app.
+            r.method == "POST" && r.path == "/api/remove" -> {
+                val id = JSONObject(r.body).optString("id")
+                val app = appList(context).firstOrNull { it.packageName == id } ?: return fail(404, "That app is not on this TV")
+                if (!removable(context, app.packageName)) return fail(400, "${app.label} is part of the TV")
+                if (!RemoteInput.ready) return notReady(context)
+                val gone = runBlocking { RemoteInput.shell(context, "pm uninstall ${app.packageName}") }
+                appsAt = 0
+                if (gone) ok() else fail(500, "The TV did not remove it")
             }
             r.method == "POST" && r.path == "/api/install" -> {
                 val id = JSONObject(r.body).optString("id")
                 val app = org.tvfreedom.core.store.Catalog.apps.firstOrNull { it.pkg == id && it.listed } ?: return fail(404, "That app is not in the list")
                 if (!RemoteInput.ready) return notReady(context)
+                if (app.source is org.tvfreedom.core.store.Source.Store) {
+                    // Only a store may hand these out, so its page opens on the TV.
+                    val page = "am start -a android.intent.action.VIEW -d market://details?id=${app.pkg}"
+                    return if (runBlocking { RemoteInput.shell(context, page) }) ok() else fail(500, "This TV has no app store. Get Aurora Store first.")
+                }
                 appsAt = 0
                 org.tvfreedom.core.store.Installer.installQuietly(context, app)
                 ok()
@@ -450,16 +592,86 @@ object RemoteServer {
                 RemoteInput.key(224) // wakes a sleeping TV, does nothing to one that is on
                 if (runBlocking { RemoteInput.shell(context, "am start -n '$component'") }) ok() else notReady(context)
             }
-            r.method == "POST" && r.path == "/api/open" -> {
-                val url = JSONObject(r.body).optString("url").trim()
-                if (!URL.matches(url)) return fail(400, "Only web links can be sent")
-                // YouTube links go to an ad-free player when one is installed.
-                val youtube = Regex("""^https?://((www|m|music)\.)?(youtube\.com|youtu\.be)/""").containsMatchIn(url)
-                val player = if (youtube) YOUTUBE.firstOrNull { p -> appList(context).any { it.packageName == p } } else null
-                val command = "am start -a android.intent.action.VIEW -d '$url'" + (player?.let { " -p $it" } ?: "")
-                if (runBlocking { RemoteInput.shell(context, command) }) ok() else notReady(context)
-            }
+            r.method == "POST" && r.path == "/api/open" -> open(context, JSONObject(r.body).optString("url").trim())
             else -> fail(404, "Nothing here")
+        }
+    }
+
+    private fun open(context: Context, url: String): Reply {
+        if (!URL.matches(url)) return fail(400, "Only web links can be sent")
+        // YouTube links go to an ad-free player when one is installed.
+        val youtube = Regex("""^https?://((www|m|music)\.)?(youtube\.com|youtu\.be)/""").containsMatchIn(url)
+        val player = if (youtube) YOUTUBE.firstOrNull { p -> appList(context).any { it.packageName == p } } else null
+        val command = "am start -a android.intent.action.VIEW -d '$url'" + (player?.let { " -p $it" } ?: "")
+        RemoteInput.key(224) // wakes a sleeping TV, does nothing to one that is on
+        return if (runBlocking { RemoteInput.shell(context, command) }) ok() else notReady(context)
+    }
+
+    /**
+     * A link from an iPhone's Share menu: `/api/send?k=<key>&u=<what was shared>`. The shortcut that asks for this
+     * only knows this key, and all the key can do is open a web link. The answer is a sentence, shown as a notification.
+     */
+    private fun shared(context: Context, query: String): Reply {
+        fun say(status: Int, text: String) = Reply(status, "text/plain; charset=utf-8", text.toByteArray())
+        val key = Regex("^k=([0-9a-f]{32})&u=").find(query)?.groupValues?.get(1).orEmpty()
+        if (!MessageDigest.isEqual(key.toByteArray(), sendKey(context).toByteArray())) return say(401, "The TV does not know this phone any more. Add Send to TV again from its remote")
+        val url = sharedLink(query.substringAfter("&u=")) ?: return say(400, "There is no web link in that")
+        return if (open(context, url).status == 200) say(200, "It is on the TV") else say(503, "The TV is not ready yet. Try again")
+    }
+
+    /** The first web link in what an app shared, which is often a title and a link, and encoded or not. */
+    internal fun sharedLink(text: String): String? {
+        val plain = if (Regex("^https?://").containsMatchIn(text)) text else runCatching { java.net.URLDecoder.decode(text, "UTF-8") }.getOrDefault(text)
+        return Regex("""https?://[^\s"'<>]+""").find(plain)?.value?.replace("|", "%7C")?.takeIf { URL.matches(it) }
+    }
+
+    private fun sendKey(context: Context): String = synchronized(this) {
+        prefs(context).getString("send", null) ?: newKey().take(32).also { prefs(context).edit().putString("send", it).apply() }
+    }
+
+    /** Presses one button and lets go. */
+    private fun press(context: Context, name: String): Reply {
+        // Home opens this home screen whatever the TV does with its own Home button.
+        if (name == "home") {
+            return if (runBlocking { RemoteInput.shell(context, "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n ${context.packageName}/.home.HomeActivity") }) ok() else notReady(context)
+        }
+        // The screensaver: Android 13 and later have a command for it, older ones a small system screen.
+        if (name == "screensaver") {
+            return if (runBlocking { RemoteInput.shell(context, "cmd dreams start-dreaming 2>/dev/null || am start -n com.android.systemui/.Somnambulator") }) ok() else notReady(context)
+        }
+        val code = KEYS[name] ?: return fail(400, "No such button")
+        return if (RemoteInput.key(code)) ok() else notReady(context)
+    }
+
+    private val lanes = object : LinkedHashMap<String, KeyLane>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, KeyLane>) = size > 32
+    }
+
+    /** What the remote page sends: a few numbered presses, and whether a finger is still on a button. See [KeyLane]. */
+    private fun presses(context: Context, r: Request, o: JSONObject, arrived: Long): Reply {
+        val id = sha(presented(r.headers).orEmpty()) + o.optString("lane").take(40)
+        val lane = synchronized(lanes) { lanes.getOrPut(id) { KeyLane() } }
+        val offset = lane.offset(arrived, o.optLong("t"))
+        val list = o.optJSONArray("ev") ?: JSONArray()
+        val sent = (0 until list.length()).map { list.getJSONObject(it) }.map {
+            KeyLane.Press(it.optLong("n"), it.optLong("t"), it.optString("k"), it.optString("a"), it.optLong("ms"), it.optString("text"), it.optBoolean("keep"))
+        }
+        return synchronized(lane) {
+            val replies = lane.take(arrived, offset, sent).map { p ->
+                lane.holding = 0
+                when {
+                    p.act == "up" -> if (RemoteInput.release(lane, p.ms)) ok() else notReady(context)
+                    p.act == "hold" && p.key in HOLDS -> {
+                        lane.holding = p.n
+                        if (RemoteInput.hold(lane, KEYS.getValue(p.key), HOLDS.getValue(p.key))) ok() else notReady(context)
+                    }
+                    p.key.isEmpty() -> if (RemoteInput.text(p.text.take(500))) ok() else notReady(context)
+                    else -> press(context, p.key)
+                }
+            }
+            val hold = o.optLong("hold")
+            if (hold != 0L && hold == lane.holding) RemoteInput.stillHeld(lane)
+            replies.firstOrNull { it.status != 200 } ?: ok()
         }
     }
 
@@ -484,6 +696,10 @@ object RemoteServer {
         val first = favorites(context).mapNotNull { pkg -> shown.firstOrNull { it.packageName == pkg } }
         return first + shown.filterNot { it in first }
     }
+
+    private fun removable(context: Context, pkg: String): Boolean = pkg != context.packageName && runCatching {
+        context.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+    }.getOrDefault(false)
 
     @Synchronized
     private fun installed(context: Context): List<TvApp> {
@@ -549,6 +765,7 @@ object RemoteServer {
         return bitmap
     }
 
+    private val VIEWER = Regex("""^[0-9a-f]{16,64}$""")
     private val SAFE = Regex("""^[A-Za-z0-9_.$/]+$""")
     private val URL = Regex("""^https?://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]{3,1500}$""")
     private val ASSISTANT_URL = Regex("""^https?://[A-Za-z0-9\-._~:/\[\]@%]{3,300}$""")

@@ -1,6 +1,7 @@
 package org.tvfreedom.core.tv
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,8 +9,8 @@ import androidx.compose.runtime.setValue
 import dadb.AdbKeyPair
 import dadb.Dadb
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,7 +41,12 @@ object TvShell {
     private const val TAG = "tvf-shell"
     private const val HOST = "127.0.0.1"
     private const val PORT = 5555
-    private const val APPROVAL_WAIT_MS = 90_000L
+    private const val APPROVAL_WAIT_MS = 90_000
+    /** How long after the question closes a yes may still be on its way. */
+    private const val ANSWER_MS = 3_000L
+    private const val START_WAIT_MS = 75_000L
+    /** Faster than anyone can read the question and answer it. */
+    private const val NO_QUESTION_MS = 1_000L
 
     enum class State {
         /** Not tried yet. */
@@ -60,6 +66,9 @@ object TvShell {
     class Out(val text: String, val ok: Boolean)
 
     private var link: Dadb? = null
+    /** The socket Android is asking about right now. */
+    @Volatile private var asking: Socket? = null
+    private var refusedAt = 0L
     private val lock = Mutex()
 
     /** True once the owner has allowed this app before, so connecting again asks nothing. */
@@ -70,43 +79,82 @@ object TvShell {
         runCatching { Socket().use { it.connect(InetSocketAddress(HOST, PORT), 1500) } }.isSuccess
     }
 
-    /** Connects. The first time, Android asks the owner on screen; this waits for the answer. */
+    /**
+     * Connects. The first time, Android asks the owner on screen; this waits for the answer.
+     * It runs to its end even when the page that asked is gone, so the lock is never left
+     * held. Everyone who was waiting takes the same no, instead of asking again in turn.
+     */
     suspend fun connect(context: Context): State = lock.withLock {
-        if (state == State.Ready && link != null) return State.Ready
-        state = State.Asking
-        val result = withContext(Dispatchers.IO) {
-            if (!runCatching { Socket().use { it.connect(InetSocketAddress(HOST, PORT), 1500) } }.isSuccess) return@withContext State.Off
-            val dir = File(context.filesDir, "adb").apply { mkdirs() }
-            val private = File(dir, "adbkey")
-            val public = File(dir, "adbkey.pub")
-            try {
-                if (!private.exists() || !public.exists()) AdbKeyPair.generate(private, public)
-                val dadb = Dadb.create(HOST, PORT, AdbKeyPair.read(private, public))
-                // Reading from the TV blocks until the owner answers. Closing the link ends the wait.
-                val watchdog = launch {
-                    delay(APPROVAL_WAIT_MS)
-                    runCatching { dadb.close() }
-                }
-                val answer = try {
-                    dadb.shell("echo tvf-ready").output
-                } finally {
-                    watchdog.cancel()
-                }
-                if (answer.contains("tvf-ready")) {
-                    runCatching { File(dir, "ok").createNewFile() }
-                    link = dadb
-                    State.Ready
-                } else {
-                    runCatching { dadb.close() }
+        when {
+            state == State.Ready && link != null -> State.Ready
+            // Sooner than anyone can press a button: this caller was waiting too.
+            state == State.Refused && SystemClock.elapsedRealtime() - refusedAt < NO_QUESTION_MS -> State.Refused
+            else -> withContext(NonCancellable + Dispatchers.IO) {
+                state = State.Asking
+                state = runCatching { connectNow(context) }.getOrElse {
+                    Log.w(TAG, "connect failed: ${it.message}")
+                    refusedAt = SystemClock.elapsedRealtime()
                     State.Refused
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "connect failed: ${e.message}")
-                State.Refused
+                state
             }
         }
-        state = result
-        result
+    }
+
+    private suspend fun connectNow(context: Context): State {
+        if (!listening()) return State.Off
+        val dir = File(context.filesDir, "adb").apply { mkdirs() }
+        // Exists once Android has let this app in without asking.
+        val always = File(dir, "always")
+        // Right after a start the home screen would open on top of Android's question, and nobody could answer it.
+        if (!always.exists()) delay(START_WAIT_MS - SystemClock.elapsedRealtime())
+        val private = File(dir, "adbkey")
+        val public = File(dir, "adbkey.pub")
+        if (!private.exists() || !public.exists()) AdbKeyPair.generate(private, public)
+        val keys = AdbKeyPair.read(private, public)
+        val socket = Socket()
+        try {
+            socket.connect(InetSocketAddress(HOST, PORT), 1500)
+            // Reading from the TV blocks until the owner says yes. A no is never
+            // sent, so closing the socket is what ends the wait.
+            socket.soTimeout = APPROVAL_WAIT_MS
+            val asked = SystemClock.elapsedRealtime()
+            asking = socket
+            val adb = AdbLink.over(socket, keys)
+            asking = null
+            socket.soTimeout = 0
+            if (SystemClock.elapsedRealtime() - asked < NO_QUESTION_MS) always.createNewFile()
+            val new = Link(adb)
+            if (!new.shell("echo tvf-ready").output.contains("tvf-ready")) error("no answer to a command")
+            File(dir, "ok").createNewFile()
+            link = new
+            return State.Ready
+        } catch (e: Exception) {
+            asking = null
+            runCatching { socket.close() }
+            always.delete()
+            throw e
+        }
+    }
+
+    /**
+     * Call when a page is in front again. Android's question is then no longer
+     * on screen, so a yes arrives at once and a wait that goes on was a no.
+     */
+    suspend fun questionClosed() {
+        val open = asking ?: return
+        delay(ANSWER_MS)
+        if (asking === open) withContext(Dispatchers.IO) { runCatching { open.close() } }
+    }
+
+    /**
+     * One connection to the TV. Dadb's own would connect again by itself after
+     * a break, and wait for the owner with nothing to end the wait.
+     */
+    private class Link(private val adb: AdbLink) : Dadb {
+        override fun open(destination: String) = adb.open(destination)
+        override fun supportsFeature(feature: String) = adb.supportsFeature(feature)
+        override fun close() = adb.close()
     }
 
     /** Starts a command that keeps running and takes input, such as the phone remote's key presser. */

@@ -30,7 +30,7 @@ object TvApps {
             val apps = JSONObject(text).getJSONArray("apps")
             (0 until apps.length()).map { apps.getJSONObject(it) }
                 .filter { it.getString("p") !in known }
-                .map { StoreApp(it.getString("p"), it.getString("n"), it.optString("s"), GROUP, Source.FDroid(it.getString("p")), it.getString("c")) }
+                .map { StoreApp(it.getString("p"), it.getString("n"), it.optString("s"), GROUP, Source.FDroid(it.getString("p")), it.getString("c"), mb = it.optInt("m")) }
         } catch (e: Exception) {
             Log.w("tvf-store", "TV app list unreadable: ${e.message}")
             emptyList()

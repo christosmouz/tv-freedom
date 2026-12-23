@@ -13,6 +13,7 @@ import (
 	"github.com/christosmouz/tv-freedom/installer/internal/adb"
 	"github.com/christosmouz/tv-freedom/installer/internal/audit"
 	"github.com/christosmouz/tv-freedom/installer/internal/debloat"
+	"github.com/christosmouz/tv-freedom/installer/internal/lockdown"
 	"github.com/christosmouz/tv-freedom/installer/internal/setup"
 )
 
@@ -32,6 +33,8 @@ Usage:
                                    mic button, one-press installs, screensaver, cut-off
   tvf vpn PACKAGE|off              start a VPN app with the TV and keep it connected
                                    (for example com.wireguard.android), or stop doing so
+  tvf lockdown                     what the TV app's "Lock down this TV" page has changed
+  tvf lockdown undo [ITEM...]      put all of that back, or just these items
   tvf version
 
 Every command takes:
@@ -46,6 +49,9 @@ Plan and apply flags:
   -also PKG,PKG          optional packages to turn off as well (listed by tvf plan)
   -thorough              also turn off every optional package: demo modes, manuals
                          and other preinstalled apps that only take up room
+  -no-updates            also turn off the maker's own firmware updater, where the
+                         catalog knows it. Security fixes stop too, and the TV may
+                         still update another way
   -keep PKG,PKG          packages to leave alone
   -protect PKG,PKG       more apps that must keep opening
   -trial DURATION        how long the TV waits for tvf confirm before it reverts
@@ -76,6 +82,8 @@ func main() {
 		err = cmdJournal(os.Args[1], os.Args[2:])
 	case "setup", "vpn":
 		err = cmdSetup(os.Args[1], os.Args[2:])
+	case "lockdown":
+		err = cmdLockdown(os.Args[2:])
 	case "version", "-v", "--version":
 		fmt.Println("tvf", version)
 	case "help", "-h", "--help":
@@ -198,6 +206,7 @@ func cmdDebloat(verb string, args []string) error {
 	mode := fs.String("mode", "standard", "")
 	also := fs.String("also", "", "")
 	thorough := fs.Bool("thorough", false, "")
+	noUpdates := fs.Bool("no-updates", false, "")
 	keep := fs.String("keep", "", "")
 	protect := fs.String("protect", "", "")
 	trial := fs.Duration("trial", 10*time.Minute, "")
@@ -220,11 +229,12 @@ func cmdDebloat(verb string, args []string) error {
 		return err
 	}
 	plan, err := debloat.Build(st, debloat.Options{
-		Mode:     debloat.Mode(*mode),
-		Also:     split(*also),
-		Thorough: *thorough,
-		Keep:     split(*keep),
-		Protect:  split(*protect),
+		Mode:      debloat.Mode(*mode),
+		Also:      split(*also),
+		Thorough:  *thorough,
+		NoUpdates: *noUpdates,
+		Keep:      split(*keep),
+		Protect:   split(*protect),
 	})
 	if err != nil {
 		return err
@@ -360,6 +370,55 @@ func cmdJournal(verb string, args []string) error {
 		}
 		return nil
 	}
+}
+
+func cmdLockdown(args []string) error {
+	fs := flag.NewFlagSet("lockdown", flag.ExitOnError)
+	connect := fs.String("connect", "", "")
+	serial := fs.String("s", "", "")
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	// Flags may come before or after the word undo and the items.
+	var rest []string
+	for len(args) > 0 {
+		_ = fs.Parse(args)
+		args = fs.Args()
+		if len(args) > 0 {
+			rest = append(rest, args[0])
+			args = args[1:]
+		}
+	}
+	if len(rest) > 0 && rest[0] != "undo" {
+		return fmt.Errorf("unknown word %q: use tvf lockdown, or tvf lockdown undo", rest[0])
+	}
+	client, err := device(*connect, *serial)
+	if err != nil {
+		return err
+	}
+	if len(rest) == 0 {
+		list, err := lockdown.Load(client)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			fmt.Println("The page has changed nothing that is still in place.")
+		}
+		for _, c := range list {
+			fmt.Printf("  %-28s %s: %s (was %s)\n", c.Item, c.Name, c.After, c.Before)
+		}
+		fmt.Println("Packages it turned off are not in this list: tvf status, or Clean up this TV.")
+		return nil
+	}
+	done, err := lockdown.Undo(client, rest[1:]...)
+	for _, c := range done {
+		fmt.Printf("  back  %s\n", c.Item)
+	}
+	if err != nil {
+		return err
+	}
+	if len(done) == 0 {
+		fmt.Println("Nothing to put back.")
+	}
+	return nil
 }
 
 func split(s string) []string {

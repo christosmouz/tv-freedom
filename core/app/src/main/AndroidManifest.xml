@@ -95,6 +95,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The TV's own font draws emoji. Fetching a newer one at every start is not worth the wait. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+
+        <!-- Lock down this TV. Opened from Settings only. -->
+        <activity android:name=".tv.LockdownActivity" android:exported="false" android:theme="@style/Theme.Tvf" />
+
         <receiver android:name=".store.Installer$Receiver" android:exported="false" />
 
         <!-- Cut off: the chosen apps are routed here and what they send is
@@ -169,6 +184,7 @@
         <receiver android:name=".remote.RemoteService$Boot" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

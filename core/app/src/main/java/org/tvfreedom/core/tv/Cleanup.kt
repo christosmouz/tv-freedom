@@ -21,6 +21,7 @@ class Bloat(
     val note: String,
     /** How many owners' published lists for real TVs turn it off. 0 where the catalog does not say. */
     val reports: Int = 0,
+    val enabled: Boolean = true,
 )
 
 /** What a clean-up would do. */
@@ -32,6 +33,10 @@ class CleanupPlan(
     val returned: List<Bloat>,
     /** Harmless preinstalled apps nobody asked for. Left on unless the owner picks them. */
     val optional: List<Bloat> = emptyList(),
+    /** The maker's own firmware updaters, on or off. Only the lock-down page offers them. */
+    val updaters: List<Bloat> = emptyList(),
+    /** Parts that watch or report and also do a job the TV needs. Named, never turned off. */
+    val builtin: List<Bloat> = emptyList(),
 )
 
 /** A change that is on trial: the TV undoes it at [deadline] unless the owner keeps it. */
@@ -42,7 +47,8 @@ class Trial(val id: String, val pid: String, val deadline: Long, val packages: L
  * computer tool (installer/internal/debloat), which stays the reference:
  *
  *  - Only packages the catalog lists are touched: the standard level by
- *    default, the optional level only where the owner picks a package.
+ *    default, the optional level only where the owner picks a package, and a
+ *    maker's updater only from the lock-down page.
  *  - Packages are switched off for this user, never deleted, and each one is
  *    written to the same list on the TV that the computer tool keeps.
  *  - The TV must stay usable: a home screen, the keyboard in use, the
@@ -103,8 +109,10 @@ object Cleanup {
         val steps = ArrayList<Bloat>()
         val off = ArrayList<Bloat>()
         val optional = ArrayList<Bloat>()
+        val updaters = ArrayList<Bloat>()
+        val builtin = ArrayList<Bloat>()
         for (e in load(context)) {
-            if (e.level != "standard" && e.level != "optional") continue
+            if (e.level != "standard" && e.level != "optional" && e.level != "updates" && e.level != "builtin") continue
             val enabled = installed(pm, e.pkg) ?: continue
             val named = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(e.pkg, PackageManager.MATCH_DISABLED_COMPONENTS)).toString() }.getOrDefault(e.pkg)
             // A package with no name of its own shows under what the catalog calls it, not its id.
@@ -115,7 +123,16 @@ object Cleanup {
                 e.category,
                 if (nameless) e.note.substringAfter(':').trim().replaceFirstChar { it.uppercase() } else e.note,
                 e.reports,
+                enabled,
             )
+            if (e.level == "builtin") {
+                if (enabled) builtin += item
+                continue
+            }
+            if (e.level == "updates") {
+                if (!isCritical(e.pkg)) updaters += item
+                continue
+            }
             if (!enabled) {
                 off += item
                 continue
@@ -147,7 +164,7 @@ object Cleanup {
         if (!seenOff.containsAll(nowOff)) prefs(context).edit().putStringSet("seen_off", seenOff + nowOff).apply()
         val returned = allowed.filter { it.pkg in seenOff }
         returnedCount = returned.size
-        return CleanupPlan(allowed, off, returned, optional)
+        return CleanupPlan(allowed, off, returned, optional, updaters, builtin)
     }
 
     /** The owner wants the returned packages left on: stop pointing at them. */
@@ -165,11 +182,25 @@ object Cleanup {
         val deadline = sp.getLong("trial_deadline", 0)
         trial = when {
             id == null -> null
-            // Past the deadline the TV's own timer has put everything back.
-            deadline < System.currentTimeMillis() -> { clearTrial(context); null }
-            else -> Trial(id, sp.getString("trial_pid", "").orEmpty(), deadline, sp.getString("trial_pkgs", "").orEmpty().split(' ').filter { it.isNotBlank() })
+            else -> {
+                val t = Trial(id, sp.getString("trial_pid", "").orEmpty(), deadline, sp.getString("trial_pkgs", "").orEmpty().split(' ').filter { it.isNotBlank() })
+                // Past the deadline the TV's own timer has put everything back, unless a restart ended
+                // the timer. Then the trial stays open until [settle] has done its work.
+                if (deadline < System.currentTimeMillis() && t.packages.none { installed(context.packageManager, it) == false }) {
+                    clearTrial(context)
+                    null
+                } else t
+            }
         }
         return plan
+    }
+
+    /** Ends a trial that ran out while its timer was gone, which a restart of the TV does. Needs the link. */
+    suspend fun settle(context: Context) {
+        val t = trial ?: return
+        // A little grace: the timer itself may be at work right now.
+        if (System.currentTimeMillis() < t.deadline + 5_000 || TvShell.state != TvShell.State.Ready) return
+        undo(context, t.packages)
     }
 
     private fun clearTrial(context: Context) {
@@ -192,7 +223,7 @@ object Cleanup {
         val seconds = TRIAL_MS / 1000
         if (!TvShell.run("echo $id > $TRIAL_FILE").ok) return "Could not start the safety timer, so nothing was changed"
         val script = "sleep $seconds; [ \"\$(cat $TRIAL_FILE 2>/dev/null)\" = \"$id\" ] || exit 0; " +
-            "for p in ${pkgs.joinToString(" ")}; do pm enable \$p; done; rm -f $TRIAL_FILE"
+            "for p in ${pkgs.joinToString(" ")}; do ${turnOn("\$p")}; done; rm -f $TRIAL_FILE"
         val pid = TvShell.run("nohup sh -c '$script' >/dev/null 2>&1 & echo \$!").text.trim()
         val alive = pid.toIntOrNull() != null &&
             TvShell.run("if grep -q $id /proc/$pid/cmdline 2>/dev/null; then echo alive; else echo dead; fi").text.trim() == "alive"
@@ -222,6 +253,9 @@ object Cleanup {
         withContext(Dispatchers.Default) { plan(context) }
         return null
     }
+
+    /** Back to the state a package came with. One that came switched off is switched on instead. */
+    private fun turnOn(p: String) = "pm default-state $p; pm list packages -e | grep -qx package:$p || pm enable $p"
 
     private fun homeProblem(context: Context): String? {
         val home = context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
@@ -259,7 +293,7 @@ object Cleanup {
         val stuck = ArrayList<String>()
         for (p in pkgs) {
             if (installed(pm, p) == false) {
-                TvShell.run("pm enable $p")
+                TvShell.run(turnOn(p))
                 if (installed(pm, p) == false) stuck += p
             }
         }
@@ -315,6 +349,12 @@ object Cleanup {
         "com.android.providers.", "com.google.android.providers.", "com.android.networkstack",
         "com.google.android.networkstack", "com.android.internal.",
     )
+
+    /** The big streaming apps. What they may do is left to the owner, one app at a time. */
+    fun streaming(context: Context): Set<String> = load(context).let { protectedApps.toSet() }
+
+    /** Packages the catalog says a TV needs. */
+    fun needed(context: Context): Set<String> = load(context).filter { it.category == "keep" }.map { it.pkg }.toSet()
 
     fun isCritical(pkg: String) = pkg in CRITICAL || CRITICAL_PREFIXES.any { pkg.startsWith(it) }
 }

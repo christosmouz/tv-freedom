@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -11,6 +12,9 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +25,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 
 /** Where one app is in its install, as shown on its row. */
 sealed interface InstallState {
@@ -48,6 +54,99 @@ object Installer {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /**
+     * An app from one of the owner's own sources, downloaded and read but not
+     * installed: the owner is shown who signs it and decides. [known] is set
+     * when the app claims to be one tv-freedom knows, signed by someone else.
+     */
+    class Ask internal constructor(
+        val app: StoreApp,
+        val source: OwnerSource,
+        val pkg: String,
+        val name: String,
+        val version: String,
+        val mb: Int,
+        val cert: String,
+        val holder: String,
+        val known: String?,
+        internal val file: File,
+        internal val marker: String?,
+    )
+
+    /** The question waiting for the owner, if any. Get apps shows it. */
+    var ask by mutableStateOf<Ask?>(null)
+        private set
+
+    /** The owner's answer. Yes keeps the signer, and only that signer is accepted from then on. */
+    fun answer(context: Context, yes: Boolean) {
+        val a = ask ?: return
+        ask = null
+        if (!yes) {
+            states.remove(a.app.pkg)
+            scope.launch(Dispatchers.IO) { a.file.delete() }
+            return
+        }
+        val ctx = context.applicationContext
+        states.remove(a.app.pkg)
+        states[a.pkg] = InstallState.Installing
+        scope.launch {
+            try {
+                Sources.pin(ctx, a.source.id, a.pkg, a.name, a.cert)
+                val app = a.app.copy(pkg = a.pkg, name = a.name, cert = a.cert)
+                withContext(Dispatchers.IO) {
+                    verify(ctx, app, a.file)
+                    a.marker?.let { Updates.noteRelease(a.pkg, it) }
+                    commit(ctx, app, a.file)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "install ${a.pkg} failed", e)
+                states[a.pkg] = InstallState.Failed(e.message ?: "Something went wrong")
+            }
+        }
+    }
+
+    /** The first install of an app from an owner's source: download it, read it, then ask. */
+    private suspend fun prepare(ctx: Context, app: StoreApp, source: OwnerSource) {
+        if (ask != null) throw Problem("Answer the open question first")
+        val a = withContext(Dispatchers.IO) {
+            val latest = Updates.latest(app.source)
+            val file = download(ctx, app, resolve(app.source))
+            states[app.pkg] = InstallState.Checking
+            val info = read(ctx, file)
+            val pkg = info.packageName
+            val signers = signers(info)
+            fun refuse(why: String): Nothing {
+                file.delete()
+                throw Problem(why)
+            }
+            // The signer a later update has to match: the one in use now, not an older one it replaced.
+            val now = signers.lastOrNull() ?: refuse("The download is not signed, so Android would not install it")
+            val cert = sha256(now)
+            if (app.source is Source.Repo) {
+                if (pkg != app.pkg) refuse("The download is a different app than expected")
+                if (app.cert != cert) refuse("The download is not signed by who the source says. Nothing was installed")
+            }
+            if (pkg == ctx.packageName) refuse("tv-freedom only updates itself from its own releases")
+            val here = Updates.signers(ctx, pkg)
+            if (here.isNotEmpty() && cert !in here) {
+                refuse("The TV already has this app, signed by someone else. Uninstall that one first")
+            }
+            val known = (Catalog.apps + TvApps.load(ctx)).firstOrNull { it.pkg == pkg && it.cert.isNotEmpty() && it.cert != cert }
+            Ask(
+                app, source, pkg,
+                name = clean(runCatching { info.applicationInfo!!.also { it.sourceDir = file.path; it.publicSourceDir = file.path }.loadLabel(ctx.packageManager).toString() }.getOrDefault(app.name), 60).ifEmpty { pkg },
+                version = clean(info.versionName.orEmpty(), 40),
+                mb = megabytes(file.length()),
+                cert = cert,
+                holder = runCatching { holder(CertificateFactory.getInstance("X.509").generateCertificate(now.inputStream()) as X509Certificate) }.getOrDefault(""),
+                known = known?.name ?: Sources.pins[pkg]?.takeIf { it.cert != cert }?.name,
+                file = file,
+                marker = latest?.marker,
+            )
+        }
+        ask = a
+    }
+
     fun install(context: Context, app: StoreApp) {
         val busy = states[app.pkg]
         if (busy != null && busy !is InstallState.Failed) return
@@ -74,6 +173,11 @@ object Installer {
         states[app.pkg] = InstallState.Downloading(null)
         scope.launch {
             try {
+                val owned = Sources.of(app)
+                if (owned != null && Sources.pins[app.pkg]?.source != owned.id) {
+                    prepare(ctx, app, owned)
+                    return@launch
+                }
                 val file = withContext(Dispatchers.IO) {
                     // Which release this is gets written down, so a later one is known to be newer.
                     Updates.noteRelease(app)
@@ -138,8 +242,6 @@ object Installer {
         }
     }
 
-    private class Problem(message: String) : Exception(message)
-
     internal fun open(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
@@ -161,12 +263,13 @@ object Installer {
         }
     }
 
+    private fun is64() = Build.SUPPORTED_ABIS.firstOrNull().orEmpty().startsWith("arm64")
+
     /** Turns a source into the URL of the newest APK for this TV. */
     private fun resolve(source: Source): String = when (source) {
         is Source.Url -> source.url
         is Source.GitHub -> {
-            val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
-            val pattern = Regex(if (abi.startsWith("arm64")) source.arm64 else source.arm ?: source.arm64)
+            val pattern = Regex(if (is64()) source.arm64 else source.arm ?: source.arm64)
             val assets = JSONObject(text("https://api.github.com/repos/${source.repo}/releases/latest"))
                 .optJSONArray("assets")
             var found: String? = null
@@ -180,8 +283,14 @@ object Installer {
             found ?: throw Problem("The newest release has no file for this TV")
         }
         is Source.Store -> throw Problem("This app comes from an app store")
+        is Source.Repo -> {
+            val from = Sources.list.firstOrNull { it.id == source.id } ?: throw Problem("That source was removed")
+            from.address + (Sources.entryFor(source) ?: throw Problem("The source no longer has this app")).file
+        }
+        is Source.Page -> Releases.pick(Releases.latest(source).files, Sources.machine.abis)?.url
+            ?: throw Problem("The newest release has no file for this TV")
         is Source.Listing -> {
-            val name = Regex(source.file).find(text(source.page))?.value
+            val name = Regex(if (is64()) source.file else source.arm ?: source.file).find(text(source.page))?.value
                 ?: throw Problem("The download page lists no file for this TV")
             source.page.trimEnd('/') + "/" + name
         }
@@ -193,10 +302,14 @@ object Installer {
     }
 
     private fun download(context: Context, app: StoreApp, url: String): File {
-        if (!url.startsWith("https://")) throw Problem("Refusing a download that is not encrypted")
+        // The owner's own sources have their own rules: a signed repository may be a plain server at home.
+        val owned = app.source is Source.Repo || app.source is Source.Page
+        if (!url.startsWith("https://") && app.source !is Source.Repo) throw Problem("Refusing a download that is not encrypted")
+        val listed = (app.source as? Source.Repo)?.let { Sources.entryFor(it) ?: throw Problem("The source no longer has this app") }
+        val hash = MessageDigest.getInstance("SHA-256")
         val dir = File(context.cacheDir, "store").apply { mkdirs() }
         val file = File(dir, "${app.pkg}.apk")
-        val c = open(url)
+        val c = if (owned) Fetch.open(url) else open(url)
         try {
             if (c.responseCode != 200) throw Problem("The download answered ${c.responseCode}")
             val total = c.contentLengthLong
@@ -210,6 +323,7 @@ object Installer {
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        if (listed != null) hash.update(buf, 0, n)
                         done += n
                         if (done > MAX_BYTES) throw Problem("The download is larger than expected")
                         if (total > 0) {
@@ -223,37 +337,51 @@ object Installer {
                 }
             }
             if (total > 0 && done != total) throw Problem("The download was cut short")
+            // The signed list says exactly which file this has to be.
+            if (listed != null && hash.digest().joinToString("") { "%02x".format(it) } != listed.sha256) {
+                file.delete()
+                throw Problem("The download is not the file the source lists. Nothing was installed")
+            }
         } finally {
             c.disconnect()
         }
         return file
     }
 
-    /** The file must be the app the catalog names, signed by the pinned key. */
+    /** The file must be the app that was asked for, signed by the pinned key. */
     private fun verify(context: Context, app: StoreApp, file: File) {
-        val pm = context.packageManager
-        @Suppress("DEPRECATION")
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val info = pm.getPackageArchiveInfo(file.path, flags) ?: throw Problem("The download is not a valid app")
+        val info = read(context, file)
         if (info.packageName != app.pkg) {
             file.delete()
             throw Problem("The download is a different app than expected")
         }
+        if (app.cert !in signers(info).map(::sha256)) {
+            file.delete()
+            throw Problem(
+                if (Sources.of(app) == null) "The download is not signed by the app's makers. Nothing was installed"
+                else "This app is now signed by someone else than when you added it. Nothing was installed",
+            )
+        }
+    }
+
+    private fun read(context: Context, file: File): PackageInfo {
         @Suppress("DEPRECATION")
-        val signers = if (Build.VERSION.SDK_INT >= 28) {
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        return context.packageManager.getPackageArchiveInfo(file.path, flags) ?: run {
+            file.delete()
+            throw Problem("The download is not a valid app")
+        }
+    }
+
+    /** The certificates a downloaded file is signed with, oldest first when the makers changed theirs. */
+    @Suppress("DEPRECATION")
+    private fun signers(info: PackageInfo): List<ByteArray> = (
+        if (Build.VERSION.SDK_INT >= 28) {
             info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
         } else {
             info.signatures
         }
-        val digests = signers.orEmpty().map { sha256(it.toByteArray()) }
-        if (app.cert !in digests) {
-            file.delete()
-            throw Problem("The download is not signed by the app's makers. Nothing was installed")
-        }
-    }
-
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        ).orEmpty().map { it.toByteArray() }
 
     private fun commit(context: Context, app: StoreApp, file: File) {
         val installer = context.packageManager.packageInstaller

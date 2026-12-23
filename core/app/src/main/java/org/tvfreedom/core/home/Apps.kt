@@ -6,15 +6,12 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
 /** A launchable app. TV apps have a banner; phone apps only an icon. */
@@ -64,9 +61,9 @@ private val TWITCH = Brand(
  * mark instead of the stand-in's own artwork. If two installed apps stand in
  * for the same service, the second keeps its own name and artwork.
  */
-private class Alias(val name: String, val color: Color, val brand: Brand)
+internal class Alias(val name: String, val color: Color, val brand: Brand)
 
-private val aliases = mapOf(
+internal val aliases = mapOf(
     "io.gh.reisxd.tizentube.cobalt" to Alias("YouTube", Color(0xFFE5342B), YOUTUBE),
     "org.smarttube.stable" to Alias("YouTube", Color(0xFFE5342B), YOUTUBE),
     "com.fgl27.twitch" to Alias("Twitch", Color(0xFF9146FF), TWITCH),
@@ -77,49 +74,10 @@ private val aliases = mapOf(
  * phone apps (LAUNCHER) that the stock TV home screen hides. That is what makes
  * sideloaded phone apps such as patched YouTube usable without shortcut APKs.
  *
- * Runs on a background thread: drawable rendering is not free.
+ * Call from a background thread. The first call draws every app's artwork;
+ * later ones only what has changed, see [AppShelf].
  */
-fun loadApps(context: Context): List<TvApp> {
-    val pm = context.packageManager
-    val self = context.packageName
-    val apps = LinkedHashMap<String, TvApp>()
-    val usedNames = HashSet<String>()
-
-    fun add(ri: ResolveInfo, category: String, tv: Boolean) {
-        val ai = ri.activityInfo ?: return
-        if (ai.packageName == self || apps.containsKey(ai.packageName)) return
-        if (isUtility(ai.packageName, ai.name)) return
-        val label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { ai.packageName }
-        val banner = runCatching {
-            (ai.loadBanner(pm) ?: ai.applicationInfo.loadBanner(pm))?.let(::bannerBitmap)
-        }.getOrNull()
-        val icon = runCatching { ri.loadIcon(pm)?.toBitmap(ICON, ICON) }.getOrNull()
-        val tint = (banner ?: icon)?.let(::dominantColor) ?: NEUTRAL_TINT
-        val intent = Intent(Intent.ACTION_MAIN)
-            .addCategory(category)
-            .setClassName(ai.packageName, ai.name)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        val alias = aliases[ai.packageName]?.takeIf { usedNames.add(it.name) }
-        apps[ai.packageName] = TvApp(
-            packageName = ai.packageName,
-            label = alias?.name ?: label,
-            banner = if (alias != null) null else banner?.asImageBitmap(),
-            icon = if (alias != null) null else icon?.asImageBitmap(),
-            launchIntent = intent,
-            isTvApp = tv,
-            tint = alias?.color ?: tint,
-            removable = (ai.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0,
-            brand = alias?.brand,
-        )
-    }
-
-    pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
-        .forEach { add(it, Intent.CATEGORY_LEANBACK_LAUNCHER, tv = true) }
-    pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-        .forEach { add(it, Intent.CATEGORY_LAUNCHER, tv = false) }
-
-    return apps.values.sortedWith(compareBy({ !it.isTvApp }, { it.label.lowercase() }))
-}
+fun loadApps(context: Context): List<TvApp> = AppShelf.load(context)
 
 /**
  * A banner as an image. Some apps ship their banner in the layered format made
@@ -127,7 +85,7 @@ fun loadApps(context: Context): List<TvApp> {
  * artwork and cuts its edges off, which is how "F-Droid" became "F-Droi". Its
  * layers are drawn here at the banner's own size instead, so all of it shows.
  */
-private fun bannerBitmap(drawable: Drawable): Bitmap {
+internal fun bannerBitmap(drawable: Drawable): Bitmap {
     if (drawable !is AdaptiveIconDrawable) return drawable.toBitmap(BANNER_W, BANNER_H)
     val bitmap = Bitmap.createBitmap(BANNER_W, BANNER_H, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -205,4 +163,4 @@ internal fun dominantColor(source: Bitmap): Color {
 
 private const val BANNER_W = 320
 private const val BANNER_H = 180
-private const val ICON = 128
+internal const val ICON = 128

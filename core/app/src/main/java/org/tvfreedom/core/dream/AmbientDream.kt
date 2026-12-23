@@ -106,6 +106,7 @@ class AmbientDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
         super.onAttachedToWindow()
         isInteractive = true // so the remote can drive playback
         isFullscreen = true
+        window.setBackgroundDrawable(null) // the picture behind the clock covers it
         val prefs = Prefs(this)
         setContentView(
             ComposeView(this).apply {
@@ -195,9 +196,8 @@ private fun DreamScreen(prefs: Prefs, media: NowPlaying) {
         }
     }
 
-    Backdrop(Looks.all[look]) {
-        // Calmer than Home: this is on while nobody is watching.
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+    // Darker and calmer than Home: this is on while nobody is watching.
+    Backdrop(Looks.all[look], dim = 0.3f) {
         Row(
             Modifier
                 .fillMaxSize()
@@ -305,8 +305,8 @@ private fun Glyph(
             pressed = 0
         }
     }
-    val scale by animateFloatAsState(if (pressed == 1) 1.35f else 1f, ease(Tokens.Motion.FastMs), label = "glyph")
-    Canvas(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }) { draw(color) }
+    val scale = animateFloatAsState(if (pressed == 1) 1.35f else 1f, ease(Tokens.Motion.FastMs), label = "glyph")
+    Canvas(Modifier.size(size).graphicsLayer { scaleX = scale.value; scaleY = scale.value }) { draw(color) }
 }
 
 private fun DrawScope.play(color: Color) {

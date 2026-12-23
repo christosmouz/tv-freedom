@@ -43,8 +43,9 @@ data class CaptureState(
 
 /**
  * Records 16 kHz mono PCM with the VOICE_RECOGNITION source, the source the
- * Android TV Remote Service injects the remote's mic into. Stops after
- * [maxMs] or when the coroutine is cancelled. Every chunk goes to [onPcm] for
+ * Android TV Remote Service injects the remote's mic into. Stops when the
+ * speaker does, when [sendNow] says so, after [maxMs], or when the coroutine
+ * is cancelled. With no speech it gives up sooner. Every chunk goes to [onPcm] for
  * the assistant backend; [onState] drives the UI.
  *
  * Logs one summary line per capture under the tag "tvf-mic" so a probe run on
@@ -53,6 +54,7 @@ data class CaptureState(
 object MicCapture {
     const val SAMPLE_RATE = 16_000
     private const val TAG = "tvf-mic"
+    private const val NO_SPEECH_MS = 8_000L
 
     // AudioDeviceInfo.TYPE_ECHO_REFERENCE is a system API; TVs expose it as an input.
     private const val TYPE_ECHO_REFERENCE = 28
@@ -70,6 +72,7 @@ object MicCapture {
         allowBuiltIn: Boolean = false,
         maxMs: Long = 8_000,
         endAfterQuietMs: Long = 0,
+        sendNow: () -> Boolean = { false },
         onPcm: (ShortArray, Int) -> Unit = { _, _ -> },
         onState: (CaptureState) -> Unit,
     ): CaptureState {
@@ -109,7 +112,8 @@ object MicCapture {
             rec.startRecording()
             while (currentCoroutineContext().isActive) {
                 val elapsed = SystemClock.elapsedRealtime() - start
-                if (elapsed >= maxMs) break
+                if (elapsed >= (if (lastVoice >= 0) maxMs else minOf(maxMs, NO_SPEECH_MS))) break
+                if (state.frames > 0 && sendNow()) break
                 val n = rec.read(buf, 0, buf.size)
                 if (n < 0) {
                     state = state.copy(error = readError(n))

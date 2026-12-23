@@ -693,3 +693,48 @@ func TestThoroughTakesTheOptionalPackagesToo(t *testing.T) {
 		t.Fatal("thorough took a package the owner asked to keep")
 	}
 }
+
+func TestUpdaterOnlyGoesWhenAskedFor(t *testing.T) {
+	tv := newTV()
+	const updater = "com.tcl.versionUpdateApp"
+	tv.installed[updater] = true
+	for _, opt := range []Options{{Mode: Standard}, {Mode: Standard, Thorough: true}, {Mode: Degoogle}} {
+		p := plan(t, tv, opt)
+		if has(pkgs(p), updater) {
+			t.Errorf("%+v turns updates off without being asked", opt)
+		}
+		for _, s := range p.Optional {
+			if s.Package == updater {
+				t.Errorf("%+v offers the updater as if it were clutter", opt)
+			}
+		}
+	}
+	if !has(pkgs(plan(t, tv, Options{Mode: Standard, NoUpdates: true})), updater) {
+		t.Error("asked for, and left on")
+	}
+	st, err := ReadState(tv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(st, Options{Mode: Standard, Also: []string{updater}}); err == nil {
+		t.Error("-also took the updater without the flag that explains it")
+	}
+}
+
+func TestBuiltInRecogniserIsNamedNotRemoved(t *testing.T) {
+	tv := newTV()
+	const part = "com.tcl.ttvs"
+	tv.installed[part] = true
+	for _, opt := range []Options{{Mode: Standard, Thorough: true, NoUpdates: true}, {Mode: Degoogle, Thorough: true}} {
+		if has(pkgs(plan(t, tv, opt)), part) {
+			t.Errorf("%+v turns off a part the TV needs", opt)
+		}
+	}
+	st, err := ReadState(tv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(st, Options{Mode: Standard, Also: []string{part}}); err == nil {
+		t.Error("-also took a part the TV needs")
+	}
+}

@@ -59,13 +59,20 @@ class HomeKeyService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (event.packageName?.toString() !in others) return
+        // Keyboards and small windows send this too. Only a page of an app counts as what is on screen.
+        val pkg = event.packageName?.toString() ?: return
+        if (runCatching { packageManager.getActivityInfo(ComponentName(pkg, event.className.toString()), 0) }.isSuccess) front = pkg
+        if (pkg !in others) return
         if (SystemClock.elapsedRealtime() - openedAt < 800) return
         open()
     }
     override fun onInterrupt() {}
 
     companion object {
+        /** The app on screen, as far as it is known. Kept for the phone remote and never written down. */
+        @Volatile var front = ""
+            private set
+
         /** Whether the TV has this service switched on, which is what makes the Home button open this app. */
         fun enabled(context: Context): Boolean = runCatching {
             val me = ComponentName(context, HomeKeyService::class.java)

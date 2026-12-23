@@ -1,5 +1,7 @@
 package org.tvfreedom.core.ui
 
+import android.app.ActivityManager
+import android.content.Context
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -50,4 +52,23 @@ class GlideScroll(private val pivot: Float) : BringIntoViewSpec {
 @Composable
 fun Glide(pivot: Float, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalBringIntoViewSpec provides GlideScroll(pivot), content = content)
+}
+
+/**
+ * How much the screen moves. A TV with little memory also has a slow graphics
+ * chip, so there the finishing touches are left out: pages change with one
+ * short fade, Home appears all at once, and the glow changes quickly.
+ */
+object Effects {
+    var simple = false
+        private set
+
+    fun measure(context: Context) {
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return
+        val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        simple = manager.isLowRamDevice || memory.totalMem < SMALL_TV
+    }
+
+    /** Sets sold as 2 GB report a little less than that. */
+    private const val SMALL_TV = 2_200_000_000L
 }

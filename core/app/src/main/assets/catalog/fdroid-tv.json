@@ -1,511 +1,609 @@
 {
  "source": "https://f-droid.org/repo/index-v2.json",
  "license": "Names and summaries come from F-Droid's app listings (fdroiddata, AGPL-3.0-or-later, and the apps' own descriptions).",
- "generated": "2026-12-06",
+ "generated": "2026-12-23",
  "apps": [
   {
    "p": "de.rainerhock.eightbitwonders",
    "n": "8-Bit Wonders",
    "s": "Flexible and easy to use Commodore 8-bit emulation with builtin games",
-   "c": "b5c9b409283bf66dd6114e7a0ca87953c1af223bad7cdde9c7c4145277849191"
+   "c": "b5c9b409283bf66dd6114e7a0ca87953c1af223bad7cdde9c7c4145277849191",
+   "m": 38
   },
   {
    "p": "dev.serwin.AnarchRE",
    "n": "Anarch RE",
    "s": "Public domain from-scratch suckless Doom clone",
-   "c": "37ad7ee08cae65a97c957886f5594ce05a051f9cf3d226d4f58502e0deb107ab"
+   "c": "37ad7ee08cae65a97c957886f5594ce05a051f9cf3d226d4f58502e0deb107ab",
+   "m": 4
   },
   {
    "p": "com.fr3ts0n.ecu.gui.androbd",
    "n": "AndrOBD",
    "s": "Connect to your car's OBD system",
-   "c": "60d7575f56e8fe0e268365d0f90a8430721a0288f30f191435b12398ec1a3990"
+   "c": "60d7575f56e8fe0e268365d0f90a8430721a0288f30f191435b12398ec1a3990",
+   "m": 2
   },
   {
    "p": "de.danoeh.antennapod",
    "n": "AntennaPod - Podcast Player",
    "s": "Easy-to-use, flexible and open-source podcast manager and player",
-   "c": "179430565a4a04bfe7827483243099bd10870410800cd7c4c7b48d8d3226df55"
+   "c": "179430565a4a04bfe7827483243099bd10870410800cd7c4c7b48d8d3226df55",
+   "m": 17
   },
   {
    "p": "com.astroloop.game",
    "n": "Astro Loop",
    "s": "Open-source roguelike shooter. Simple to play, no ads, no tracking, offline.",
-   "c": "394c5537712d64294494954f89c63a28634347f994754922b17806c2374c2ef9"
+   "c": "394c5537712d64294494954f89c63a28634347f994754922b17806c2374c2ef9",
+   "m": 53
   },
   {
    "p": "com.biglybt.android.client",
    "n": "BiglyBT, Torrent Downloader",
    "s": "Ad-free, open source torrenting for phone, tablet, Chromebook, \u0026 Android TV",
-   "c": "2549bdc0920be4a7c0783f75c67cf3d32656fc4a69445fe64668d3441702a7ae"
+   "c": "2549bdc0920be4a7c0783f75c67cf3d32656fc4a69445fe64668d3441702a7ae",
+   "m": 9
   },
   {
    "p": "org.exbin.bined.editor.android",
    "n": "BinEd - Hex Editor",
    "s": "Editor for binary data (hex viewer/editor)",
-   "c": "82cf998baecbf6bac92c47627b06c352a7261cc0840fdcbde1394944e94ba946"
+   "c": "82cf998baecbf6bac92c47627b06c352a7261cc0840fdcbde1394944e94ba946",
+   "m": 3
   },
   {
    "p": "com.ranger.blastoff",
    "n": "BlastOff",
    "s": "Casual endless runner featuring vector graphics",
-   "c": "d245fbd06fc11ac067b2316dd359313fb08a98f4c1247ed9429fcdb30c0c8f6f"
+   "c": "d245fbd06fc11ac067b2316dd359313fb08a98f4c1247ed9429fcdb30c0c8f6f",
+   "m": 59
   },
   {
    "p": "com.alexcantini.blockstv",
    "n": "BlocksTV",
    "s": "Neon falling-block puzzle for Android TV, remotes and gamepads",
-   "c": "715c52617c1c67de457d943040cc208c797bb2bdc45bb075ac37736a7866e6bc"
+   "c": "715c52617c1c67de457d943040cc208c797bb2bdc45bb075ac37736a7866e6bc",
+   "m": 2
   },
   {
    "p": "org.avmedia.gshockGoogleSync",
    "n": "Casio G-Shock Smart Sync",
    "s": "Add smart functions to your Casio square BT G-Shock Watch.",
-   "c": "d921d6eff00e97108b2a3323c0eb268918020fa1353fe0211abb7745758ce46f"
+   "c": "d921d6eff00e97108b2a3323c0eb268918020fa1353fe0211abb7745758ce46f",
+   "m": 7
   },
   {
    "p": "com.weenas.castbay",
    "n": "CastBay",
    "s": "AirPlay and DLNA receiver for Android TVs, TV boxes, car displays and tablets",
-   "c": "3c8e0c525b0153c28e598658247d8dd1c27482ee9367f371a886445b2509ea33"
+   "c": "3c8e0c525b0153c28e598658247d8dd1c27482ee9367f371a886445b2509ea33",
+   "m": 10
+  },
+  {
+   "p": "io.github.choganhq.chogan",
+   "n": "Chogan",
+   "s": "Offline games: chess, sudoku, solitaire, pool, air hockey and more. No ads.",
+   "c": "c3f70a1af8a45558678d1d9b413415d1b0a4c3208835ce78c1f37c4a3a008839",
+   "m": 8
   },
   {
    "p": "com.craftworks.music",
    "n": "Chora",
    "s": "Listen to music from Subsonic or Navidrome servers.",
-   "c": "e9bb5b8ae10a9bea918b34148d6de6666321660b9cc7e29e29ea81d9133e8d66"
+   "c": "e9bb5b8ae10a9bea918b34148d6de6666321660b9cc7e29e29ea81d9133e8d66",
+   "m": 5
   },
   {
    "p": "com.conreo.couchytv",
    "n": "Couchy Launcher",
    "s": "A fast, private one-screen launcher",
-   "c": "54fab15e1c7500bbea288a89204277efb8244ba81e84c8f98d4cd9c3c18379eb"
+   "c": "54fab15e1c7500bbea288a89204277efb8244ba81e84c8f98d4cd9c3c18379eb",
+   "m": 2
   },
   {
    "p": "com.kgurgul.cpuinfo",
    "n": "CPU Info",
    "s": "Information about device hardware and software",
-   "c": "1a7057023b8e70775a4d3f86f9c51cff1ffb3551aa24279f3eaa32f1bb1037e6"
+   "c": "1a7057023b8e70775a4d3f86f9c51cff1ffb3551aa24279f3eaa32f1bb1037e6",
+   "m": 3
   },
   {
    "p": "eu.dartstrainer.app.twa",
    "n": "DartsTrainer",
    "s": "Cross-Platform app for all darts players",
-   "c": "76b176b3fd7dadd0e93e4479d069a9bf1d7880912c085d2953e50f22751e3597"
-  },
-  {
-   "p": "dev.daika.davy",
-   "n": "DAVY - Daika Anime Viewer because YOLO",
-   "s": "Open-source anime client for phones, Android TV \u0026 Google TV",
-   "c": "968989b0da66c9c4a851fb51a68001c5539a828ff200e1b877e50e2d5a443d95"
+   "c": "76b176b3fd7dadd0e93e4479d069a9bf1d7880912c085d2953e50f22751e3597",
+   "m": 1
   },
   {
    "p": "org.asnelt.derandom",
    "n": "Derandom",
    "s": "Pseudo random number predictor",
-   "c": "1dfcde78bf44cd8b6f1a4eb71c216f0141a61a1dbe92dbae2270399a346faf90"
+   "c": "1dfcde78bf44cd8b6f1a4eb71c216f0141a61a1dbe92dbae2270399a346faf90",
+   "m": 3
   },
   {
    "p": "com.tachibana.downloader",
    "n": "Download Navi",
    "s": "Download Navi is a free and Open Source download manager for Android 4.4+",
-   "c": "d58607d4cfd425aad1c02e8a61168a724dec827a534f1da81552cb4515c571ea"
+   "c": "d58607d4cfd425aad1c02e8a61168a724dec827a534f1da81552cb4515c571ea",
+   "m": 8
   },
   {
    "p": "net.reichholf.dreamdroid",
    "n": "dreamDroid",
    "s": "Control and streaming client for enigma2 based dreamboxes",
-   "c": "d2bc0fd5106b68a315a005e6f8ad794b6a2fc6331b98cbdbce1db47b118e9838"
+   "c": "d2bc0fd5106b68a315a005e6f8ad794b6a2fc6331b98cbdbce1db47b118e9838",
+   "m": 222
   },
   {
    "p": "com.looker.droidify",
    "n": "Droid-ify",
    "s": "Clutterfree F-Droid client",
-   "c": "b4f1c8a81e4b9f6e02638e93bead56656502c21fb95c8d3ec93d0cdd1f6e0d3f"
+   "c": "b4f1c8a81e4b9f6e02638e93bead56656502c21fb95c8d3ec93d0cdd1f6e0d3f",
+   "m": 6
   },
   {
    "p": "com.hos_dvk.easyphone.full",
    "n": "Easy-phone",
    "s": "Accessibility helper for the elderly or visually impaired.",
-   "c": "4c7477cb04aac7f86d701832f7b0ad5f6d6cb9432d74df8c74aec781b329421b"
+   "c": "4c7477cb04aac7f86d701832f7b0ad5f6d6cb9432d74df8c74aec781b329421b",
+   "m": 7
   },
   {
    "p": "ru.nsu.bobrofon.easysshfs",
    "n": "EasySSHFS",
    "s": "Sshfs with ssh client and interface for Android.",
-   "c": "8c8b6f5b3a0c475902b47729542700dadd9ba7c3cfaf2d5cb7ad28b7828e9bc2"
+   "c": "8c8b6f5b3a0c475902b47729542700dadd9ba7c3cfaf2d5cb7ad28b7828e9bc2",
+   "m": 9
   },
   {
    "p": "com.fadcam",
    "n": "FadCam",
    "s": "Background video recorder, screen recorder and remote camera control.",
-   "c": "999e27d8ee66a67319db6827e0f8549c37624601b86f0108c6970413279ef1d4"
+   "c": "999e27d8ee66a67319db6827e0f8549c37624601b86f0108c6970413279ef1d4",
+   "m": 70
   },
   {
    "p": "android.jonas.fakestandby",
    "n": "FakeStandby",
    "s": "Turn off your screen while keeping apps running",
-   "c": "66c372709ce57822f0fd66f3de7d119b70c6433dcefd48e967513b6ed86c154a"
+   "c": "66c372709ce57822f0fd66f3de7d119b70c6433dcefd48e967513b6ed86c154a",
+   "m": 2
   },
   {
    "p": "com.fediphoto.lineage",
    "n": "FediPhoto-Lineage",
    "s": "FediPhoto-Lineage - quickly post photos to the Fediverse.",
-   "c": "a4fac2541a780629e6e07b94b38d8d15e49fe6335fd9ff44833d905f7c00f517"
+   "c": "a4fac2541a780629e6e07b94b38d8d15e49fe6335fd9ff44833d905f7c00f517",
+   "m": 4
   },
   {
    "p": "net.slions.fulguris.full.fdroid",
    "n": "Fulguris Web Browser",
    "s": "Fast, customizable with sessions, ad blocking \u0026 privacy features",
-   "c": "66958f3366388c23ca1a3cbfd91545cca4abf3e79edaab4fe988213e392b07a1"
+   "c": "66958f3366388c23ca1a3cbfd91545cca4abf3e79edaab4fe988213e392b07a1",
+   "m": 9
   },
   {
    "p": "io.homeassistant.companion.android.minimal",
    "n": "Home Assistant",
    "s": "Control all your devices in your Home Assistant instance",
-   "c": "17485250a03a0f2b3f292a054f595a9e794beef80cf910f7b3bbb8098abf6d50"
+   "c": "17485250a03a0f2b3f292a054f595a9e794beef80cf910f7b3bbb8098abf6d50",
+   "m": 55
   },
   {
    "p": "com.armanmaurya.internetradio",
    "n": "Internet Radio",
    "s": "Discover and listen to thousands of free internet radio stations worldwide.",
-   "c": "cea0d7863936fda44846d3701f47076ee5b0c7fef337712d1785a98795fbba95"
+   "c": "cea0d7863936fda44846d3701f47076ee5b0c7fef337712d1785a98795fbba95",
+   "m": 20
   },
   {
    "p": "com.samyak.iptvminepro",
    "n": "IPTV Mine Pro",
    "s": "Watch live TV channels, movies, and shows from M3U playlists.",
-   "c": "453eaf115e9ed964c39bf0b402e1ab9fc25faa1dfcb11760a6bef2dbca17bbdd"
+   "c": "453eaf115e9ed964c39bf0b402e1ab9fc25faa1dfcb11760a6bef2dbca17bbdd",
+   "m": 64
   },
   {
    "p": "mf.asciitext.lite",
    "n": "Irregular Expressions",
    "s": "Virtual keyboard for writing expressive messages in various text styles",
-   "c": "fa44a217ce5181bfb154e2f32bdd6f8bbebc54c54e6ef6002dca79f46658e14c"
+   "c": "fa44a217ce5181bfb154e2f32bdd6f8bbebc54c54e6ef6002dca79f46658e14c",
+   "m": 3
   },
   {
    "p": "org.jellyfin.androidtv",
    "n": "Jellyfin for Android TV",
    "s": "Television client for Jellyfin, the free software media system",
-   "c": "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131"
+   "c": "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131",
+   "m": 30
+  },
+  {
+   "p": "com.rws.kittylauncher",
+   "n": "Kitty Launcher",
+   "s": "A fast, private one-screen launcher",
+   "c": "59ded7a60d0d9a2eaafa41c938b75ab8c46d7afcbf2fcf7b89abe3f1bbe8c3a4",
+   "m": 2
   },
   {
    "p": "me.knighthat.kreate",
    "n": "Kreate",
    "s": "A multilingual YouTube Music frontend for Android, prioritize performance.",
-   "c": "f0ebfd775a5dc437fe8b44df48e0556446cb53586890cef576db47f94b170eb3"
+   "c": "f0ebfd775a5dc437fe8b44df48e0556446cb53586890cef576db47f94b170eb3",
+   "m": 18
   },
   {
    "p": "com.lalumo.app",
    "n": "Lalumo",
    "s": "Kids learn music with animal friends, melodies, and puzzles - playful and colorf",
-   "c": "80b9678078c0df0a9ab06d22da04a7e36a700f881e17d261cf66d1eb21452745"
+   "c": "80b9678078c0df0a9ab06d22da04a7e36a700f881e17d261cf66d1eb21452745",
+   "m": 30
   },
   {
    "p": "com.swordfish.lemuroid",
    "n": "Lemuroid",
    "s": "All in one emulator on Android",
-   "c": "36e9853f4884e55c35803dbf671e1493e8b0b4d33e635ed84dbaa83bcad8303c"
+   "c": "36e9853f4884e55c35803dbf671e1493e8b0b4d33e635ed84dbaa83bcad8303c",
+   "m": 12
   },
   {
    "p": "site.leos.apps.lespas",
    "n": "Les Pas - Photo Album for Nextcloud",
    "s": "A photo album that saves all your precious memory in your private cloud",
-   "c": "d3619f34b38a005ed05ad0305bde31af3c5cab3043c855de6fc704197a965f1b"
+   "c": "d3619f34b38a005ed05ad0305bde31af3c5cab3043c855de6fc704197a965f1b",
+   "m": 50
   },
   {
    "p": "com.luncher.launcher",
    "n": "Luncher",
    "s": "A zero-permission, lightweight, customizable TV launcher that starts instantly.",
-   "c": "8dd0b90af754acab4a86f7b8bf3dc6808820dfbef0c06bfba3b8b00deb21fc42"
+   "c": "8dd0b90af754acab4a86f7b8bf3dc6808820dfbef0c06bfba3b8b00deb21fc42",
+   "m": 1
   },
   {
    "p": "com.rama.mako",
    "n": "Mako",
    "s": "Privacy-first Android launcher designed for focus, speed, and simplicity.",
-   "c": "8d29ccec70f0c1ad6ff5fcc23bc249d420476db9f3a04818e91126ba9ad2a978"
+   "c": "8d29ccec70f0c1ad6ff5fcc23bc249d420476db9f3a04818e91126ba9ad2a978",
+   "m": 1
   },
   {
    "p": "com.adonai.manman",
    "n": "Man Man",
    "s": "View, download and search Linux manpages",
-   "c": "6e1fe2bc8280bea39c845ca78689d4b95ca9c51254730a20fbb69cc963775725"
+   "c": "6e1fe2bc8280bea39c845ca78689d4b95ca9c51254730a20fbb69cc963775725",
+   "m": 3
   },
   {
    "p": "orinasa.njarasoa.maripanatokana",
    "n": "maripànaTokana",
    "s": "Weather app showing metric and imperial units side by side in 8 languages",
-   "c": "93270696531c2486d39b6d009a5f948eb0f7f6309b4dc4b46eeb538969fcf3e8"
+   "c": "93270696531c2486d39b6d009a5f948eb0f7f6309b4dc4b46eeb538969fcf3e8",
+   "m": 9
   },
   {
    "p": "net.asksakis.massdroidv2.tv",
    "n": "MassDroid TV",
    "s": "Music Assistant on your TV: browse, discover and control every player.",
-   "c": "dc753bb1448a837f4fc3731a477b3e2b3f1c81b611eec784dfdc950d5816ddf1"
+   "c": "dc753bb1448a837f4fc3731a477b3e2b3f1c81b611eec784dfdc950d5816ddf1",
+   "m": 7
   },
   {
    "p": "me.zhanghai.android.files",
    "n": "Material Files",
    "s": "Open source Material Design file manager",
-   "c": "9c22a742fa200c85bafbc9924a02ddc8f3a0b975d4d7b5a8da21d7cf34ce2b20"
+   "c": "9c22a742fa200c85bafbc9924a02ddc8f3a0b975d4d7b5a8da21d7cf34ce2b20",
+   "m": 11
   },
   {
    "p": "dev.midnightbeam",
    "n": "MidnightBeam",
    "s": "Screen dimmer and warm filter for Android TV, with phone remote and schedule",
-   "c": "db1532e7d7fdba97943b047d00ae209a03b9d1ada0eaac400b457a5a0c4fdbfb"
+   "c": "db1532e7d7fdba97943b047d00ae209a03b9d1ada0eaac400b457a5a0c4fdbfb",
+   "m": 1
   },
   {
    "p": "dev.lucanlm.antimine",
    "n": "Minesweeper - Antimine",
    "s": "A puzzle game where you search for all hidden mines.",
-   "c": "5b7e1417bf2bbea68064a0a18df604d4712fd6be048ce66a6f7897376fc1699e"
+   "c": "5b7e1417bf2bbea68064a0a18df604d4712fd6be048ce66a6f7897376fc1699e",
+   "m": 9
   },
   {
    "p": "de.monocles.browser",
    "n": "monocles browser",
    "s": "A web browser that respects your privacy.",
-   "c": "152b492084fd356f5695f8a917d58d4e21ef91cabb2ffc23a4d7c67a2fe4cd43"
+   "c": "152b492084fd356f5695f8a917d58d4e21ef91cabb2ffc23a4d7c67a2fe4cd43",
+   "m": 15
   },
   {
    "p": "com.limelight",
    "n": "Moonlight Game Streaming",
    "s": "Play games from your PC on Android",
-   "c": "e781cffbd6737c4e4ac471a1d24762626b139a19ac87131354d2c6ea9b03c72a"
+   "c": "e781cffbd6737c4e4ac471a1d24762626b139a19ac87131354d2c6ea9b03c72a",
+   "m": 11
   },
   {
    "p": "is.xyz.mpv",
    "n": "mpv-android",
    "s": "Listen to music and watch videos",
-   "c": "43509443ff26dec9be7ab69cf7e32482680be75a5643c0759c9805d20d491a49"
+   "c": "43509443ff26dec9be7ab69cf7e32482680be75a5643c0759c9805d20d491a49",
+   "m": 123
   },
   {
    "p": "com.odiousapps.mx3buttonmapper",
    "n": "MX3 Button Mapper",
    "s": "Remap MX3 Air Mouse remote buttons on Google TV",
-   "c": "6e194e3a58ba968613afc235136f63fb845e8aa0d718e70925cac04a91c7c041"
+   "c": "6e194e3a58ba968613afc235136f63fb845e8aa0d718e70925cac04a91c7c041",
+   "m": 2
   },
   {
    "p": "com.odiousapps.mx3launcher",
    "n": "MX3 Launcher",
    "s": "Minimal launcher screen for Google TV",
-   "c": "6e194e3a58ba968613afc235136f63fb845e8aa0d718e70925cac04a91c7c041"
+   "c": "6e194e3a58ba968613afc235136f63fb845e8aa0d718e70925cac04a91c7c041",
+   "m": 2
   },
   {
    "p": "com.nevar.nzik.foss",
    "n": "N-Zik",
    "s": "Multilingual YT Music client with optional Glass effect (BETA)",
-   "c": "b473991ec08a17996a9ef2405934ce35d333ea38135ebfc1b6f4d2ab953132aa"
+   "c": "b473991ec08a17996a9ef2405934ce35d333ea38135ebfc1b6f4d2ab953132aa",
+   "m": 60
   },
   {
    "p": "com.jordanadema.nebula",
    "n": "Nebula HDR screensaver",
    "s": "GPU-accelerated HDR nebula fly-through screensaver",
-   "c": "878ec6cee21525482bd880c97bde14e1be71a27d581502f7326457daf6693639"
+   "c": "878ec6cee21525482bd880c97bde14e1be71a27d581502f7326457daf6693639",
+   "m": 1
   },
   {
    "p": "dev.anilbeesetti.nextplayer",
    "n": "Next Player",
    "s": "A simple material you video player based on Media3",
-   "c": "d37cabf3676cf58224fb242c8dd209129d05880379295faaa6d0fb607bec131b"
+   "c": "d37cabf3676cf58224fb242c8dd209129d05880379295faaa6d0fb607bec131b",
+   "m": 65
   },
   {
    "p": "com.doubleangels.nextdnsmanagement",
    "n": "NextDNS Manager",
    "s": "NextDNS Manager: Android app for easy NextDNS configuration management.",
-   "c": "147f399c5b54adfce6cccbd5771e1683a257392346fe40c96d4988cfc7444b90"
+   "c": "147f399c5b54adfce6cccbd5771e1683a257392346fe40c96d4988cfc7444b90",
+   "m": 5
   },
   {
    "p": "org.courville.nova",
    "n": "NOVA Video Player",
    "s": "Video player for local/network content with subtitle/metadata download support",
-   "c": "dabea196b5d6a2833ce81e75abf0a3ff0a8d281de03d029575e960fc427715cf"
+   "c": "dabea196b5d6a2833ce81e75abf0a3ff0a8d281de03d029575e960fc427715cf",
+   "m": 83
   },
   {
    "p": "audio.omgsoundboard",
    "n": "OMGSoundboard",
    "s": "OMGSoundboard is a full soundboard app that will make your day a little brighter",
-   "c": "878ba6a643897f12f84001cff337a561a52ef7951087c4f8087629c43216e995"
+   "c": "878ba6a643897f12f84001cff337a561a52ef7951087c4f8087629c43216e995",
+   "m": 18
+  },
+  {
+   "p": "org.moire.opensudoku",
+   "n": "Open Sudoku",
+   "s": "Open Sudoku is an Open Source Sudoku game.",
+   "c": "a54ce29ebb02fcb9b478620572f7c4dd39b903736fe6199687471ba729f4613a",
+   "m": 62
   },
   {
    "p": "org.opensurge2d.surgeengine",
    "n": "Open Surge: retro game engine",
    "s": "A retro game engine with a fun platformer inspired by 16-bit Sonic games.",
-   "c": "04fa8fbe40da5ac602d653aaa02526c04c14b51497ff1f2e311107c7571e5801"
+   "c": "04fa8fbe40da5ac602d653aaa02526c04c14b51497ff1f2e311107c7571e5801",
+   "m": 45
   },
   {
    "p": "org.openhab.habdroid.beta",
    "n": "openHAB Beta",
    "s": "Vendor and technology agnostic open source home automation",
-   "c": "34a2f6cbd525c8887a254d4594f6432368ebc2cee451d21e4f26825032efa6e6"
+   "c": "34a2f6cbd525c8887a254d4594f6432368ebc2cee451d21e4f26825032efa6e6",
+   "m": 8
   },
   {
    "p": "com.emanuelef.remote_capture",
    "n": "PCAPdroid",
    "s": "No-root network monitor, firewall and PCAP dumper for Android",
-   "c": "9fdd93b62bcc95e86ff681a401f81653e37626e83369a3e192e060f2a3ca147d"
+   "c": "9fdd93b62bcc95e86ff681a401f81653e37626e83369a3e192e060f2a3ca147d",
+   "m": 18
   },
   {
    "p": "org.primftpd",
    "n": "Primitive FTPd",
    "s": "FTP server",
-   "c": "1a3a3a5b8bd143021b84e8ce9e6924cb73eb45561211e6b900c4f8b3223cd7a0"
+   "c": "1a3a3a5b8bd143021b84e8ce9e6924cb73eb45561211e6b900c4f8b3223cd7a0",
+   "m": 11
   },
   {
    "p": "com.stoutner.privacybrowser.standard",
    "n": "Privacy Browser",
    "s": "A web browser that respects your privacy.",
-   "c": "f97614dc96964bea2e4fa66b24608a510a87b3b1e01ba68e0753c099133a8768"
+   "c": "f97614dc96964bea2e4fa66b24608a510a87b3b1e01ba68e0753c099133a8768",
+   "m": 17
   },
   {
    "p": "nl.neerdael.projectmtv",
    "n": "ProjectM TV",
    "s": "MilkDrop music visuals for Android TV",
-   "c": "ee51370f485325d703adbca4d811989d90e044da6181f7629965e6add03cfcef"
+   "c": "ee51370f485325d703adbca4d811989d90e044da6181f7629965e6add03cfcef",
+   "m": 2
   },
   {
    "p": "ch.protonvpn.android.reproducible",
    "n": "Proton VPN - Secure and Free VPN",
    "s": "Free Swiss VPN with advanced security and privacy features.",
-   "c": "dcc9439ec1a6c6a8d0203f3423ee42bcc8b970628e53cb73a0393f398dd5b853"
+   "c": "dcc9439ec1a6c6a8d0203f3423ee42bcc8b970628e53cb73a0393f398dd5b853",
+   "m": 60
   },
   {
    "p": "com.readrops.app",
    "n": "Readrops",
    "s": "multi-services RSS client",
-   "c": "cd1c41cf780e7d372666fc73ac09ea1dc52147ed853aaa293819728cbe9c49c7"
+   "c": "cd1c41cf780e7d372666fc73ac09ea1dc52147ed853aaa293819728cbe9c49c7",
+   "m": 5
   },
   {
    "p": "org.avmedia.remotevideocam",
    "n": "Remote Video Camera",
    "s": "Stream video/audio between two phones. Zero configuration.",
-   "c": "4e7860de8ad9e613cfd62095a9f4c4b0c595be327665121853f7fef25370c6d4"
+   "c": "4e7860de8ad9e613cfd62095a9f4c4b0c595be327665121853f7fef25370c6d4",
+   "m": 53
   },
   {
    "p": "com.retroarch",
    "n": "RetroArch",
    "s": "Retro games and emulators on your device!",
-   "c": "f2b1eabcde44d62b9692c52801077c931dcb86293c2b3967bdc644a1c8d837eb"
+   "c": "f2b1eabcde44d62b9692c52801077c931dcb86293c2b3967bdc644a1c8d837eb",
+   "m": 31
   },
   {
    "p": "de.z11.roboyard",
    "n": "Roboyard",
    "s": "Problem-solving game - find the optimal moves to move one robot to its target",
-   "c": "c8feba941949e5f0b6c9b7e20eaf52a5c1d4864f4cbbeb39fae9b7e19d1336b0"
+   "c": "c8feba941949e5f0b6c9b7e20eaf52a5c1d4864f4cbbeb39fae9b7e19d1336b0",
+   "m": 12
   },
   {
    "p": "com.github.cvzi.screenshottile",
    "n": "Screenshot Tile (NoRoot)",
    "s": "Customizable screenshot tool with quick settings shortcut and floating button",
-   "c": "c1fc886a9128999556b4ccc95b03058cee72dfa45f33d99443e5b481dde7880d"
+   "c": "c1fc886a9128999556b4ccc95b03058cee72dfa45f33d99443e5b481dde7880d",
+   "m": 4
   },
   {
    "p": "com.u2fa.secur",
    "n": "Secur: Cross-platform 2FA client",
    "s": "A beautiful, cross-platform 2FA TOTP client written in Flutter",
-   "c": "6e1b25e7baf1787d488210c8bc5b32c9d8fb601af917804797d107202a0a3aea"
+   "c": "6e1b25e7baf1787d488210c8bc5b32c9d8fb601af917804797d107202a0a3aea",
+   "m": 21
   },
   {
    "p": "com.github.shadowsocks.tv",
    "n": "Shadowsocks",
    "s": "A shadowsocks client for TV",
-   "c": "39af8d9cf522326b8710b7e685c70af0b8430cfda413d67c481f3f11c4fe86aa"
+   "c": "39af8d9cf522326b8710b7e685c70af0b8430cfda413d67c481f3f11c4fe86aa",
+   "m": 15
   },
   {
    "p": "dev.marchello.sharik",
    "n": "Sharik - file sharing via WI-FI",
    "s": "An open-source, cross-platform solution for sharing files within a local network",
-   "c": "1103e9fa95150e2d34b53542793abf54b8db854a560d284299b53d57d97b14de"
+   "c": "1103e9fa95150e2d34b53542793abf54b8db854a560d284299b53d57d97b14de",
+   "m": 24
   },
   {
    "p": "com.simplemobiletools.flashlight",
    "n": "Simple Flashlight",
    "s": "Led light controller with brightness control and customizable color, stroboscope",
-   "c": "aa91d60a9f96812da5d557f2f0edcd40dc3e488619ff1b5c9ffcca16fe1bdf8d"
+   "c": "aa91d60a9f96812da5d557f2f0edcd40dc3e488619ff1b5c9ffcca16fe1bdf8d",
+   "m": 10
   },
   {
    "p": "com.simplemobiletools.thankyou",
    "n": "Simple Thank You",
    "s": "A warm Thank You for supporting our modern \u0026 easy Simple Mobile Tools apps!",
-   "c": "86a5ad8bc1c9026d7998bcbc4e2e379fc636406d19d7929190a532d5547d5609"
+   "c": "86a5ad8bc1c9026d7998bcbc4e2e379fc636406d19d7929190a532d5547d5609",
+   "m": 9
   },
   {
    "p": "com.maxistar.textpad",
    "n": "SimpleTextEditor",
    "s": "This is simple text editor that can help you with editing text files.",
-   "c": "8a910ff97bef2a933a5e08ce4c23ddb142b8d585a75f6082c204d1ff0633278e"
+   "c": "8a910ff97bef2a933a5e08ce4c23ddb142b8d585a75f6082c204d1ff0633278e",
+   "m": 2
   },
   {
    "p": "com.sshborg",
    "n": "SSHBorg",
    "s": "SSH \u0026 SFTP client for cyborgs and Android. No ads, no tracking, no cloud.",
-   "c": "0c872c49e1a4b7873432ae4741cb78347d4b5d07d46a99f6b63f6734641abb82"
+   "c": "0c872c49e1a4b7873432ae4741cb78347d4b5d07d46a99f6b63f6734641abb82",
+   "m": 16
   },
   {
    "p": "com.github.catfriend1.syncthingfork",
    "n": "Syncthing-Fork",
    "s": "Wrapper for Syncthing - Open and decentralized file synchronization",
-   "c": "d374b8de5057013143c7d1515a015598c2df403be8160cae01a58c227e6e86aa"
+   "c": "d374b8de5057013143c7d1515a015598c2df403be8160cae01a58c227e6e86aa",
+   "m": 63
   },
   {
    "p": "com.tailscale.ipn",
    "n": "Tailscale",
    "s": "Mesh VPN based on WireGuard",
-   "c": "3705f184cb67d683e76ecc203cc9cc357e6448c50e59002419085b4c286df0e8"
+   "c": "3705f184cb67d683e76ecc203cc9cc357e6448c50e59002419085b4c286df0e8",
+   "m": 108
   },
   {
    "p": "io.github.munzzyy.tern",
    "n": "Tern",
    "s": "Follow app releases where they are published and check them before they install",
-   "c": "a894d9999c8e93a102a1d7afe86028980c25d76e7436dc3b143c5664c95b7003"
+   "c": "a894d9999c8e93a102a1d7afe86028980c25d76e7436dc3b143c5664c95b7003",
+   "m": 8
   },
   {
    "p": "com.rama.teyin",
    "n": "Teyin",
    "s": "Lightweight, privacy-first file manager designed for speed and simplicity",
-   "c": "31646abf4d69e7dee29faa632e6b873bef3828285fdaaaa81ae5921bf9e5b41e"
+   "c": "31646abf4d69e7dee29faa632e6b873bef3828285fdaaaa81ae5921bf9e5b41e",
+   "m": 1
   },
   {
    "p": "org.hlwd.bible",
    "n": "The Light",
    "s": "Bible multi languages, free, offline, no advertising.",
-   "c": "fb54219a409af4f39138de63781579992cb711846e04062ccaa5f47b91c54527"
+   "c": "fb54219a409af4f39138de63781579992cb711846e04062ccaa5f47b91c54527",
+   "m": 172
   },
   {
    "p": "com.tvlauncher",
    "n": "TV Launcher",
    "s": "Lightweight, low-RAM Android TV home launcher",
-   "c": "9e9f185a5b3cfb6ff65ac2907d3180c150483705ba129787c60667088647a767"
+   "c": "9e9f185a5b3cfb6ff65ac2907d3180c150483705ba129787c60667088647a767",
+   "m": 1
   },
   {
    "p": "com.rama.txori",
    "n": "Txori",
    "s": "Privacy-first focus session app.",
-   "c": "1ad0f6aab26549576a937d50e8806515cd15fc31600a2d23e156b272c3d38d09"
+   "c": "1ad0f6aab26549576a937d50e8806515cd15fc31600a2d23e156b272c3d38d09",
+   "m": 1
   },
   {
    "p": "com.rama.tui",
    "n": "Tūī",
    "s": "Privacy-first local media player.",
-   "c": "b559c7343b2e57865878dce49dcd4cc4cb737f4078ec50c82ca88231b3861c8f"
+   "c": "b559c7343b2e57865878dce49dcd4cc4cb737f4078ec50c82ca88231b3861c8f",
+   "m": 1
   },
   {
    "p": "app.pwhs.universalinstaller",
    "n": "Universal Installer",
    "s": "APK/XAPK installer with silent installs via Shizuku, Root or Dhizuku.",
-   "c": "40e1d86c6228809e07857a62edcf72952fea664e715317920150b937ef75f5de"
+   "c": "40e1d86c6228809e07857a62edcf72952fea664e715317920150b937ef75f5de",
+   "m": 14
   },
   {
    "p": "humer.uvc_camera",
    "n": "UVC Camera / Usb Camera custom",
    "s": "App for using a video camera over usb from userspace.",
-   "c": "1b099c0f482fbd6cd80a83b45804a3cb2eb0e345bf24fee14e7c366d3bd220e5"
+   "c": "1b099c0f482fbd6cd80a83b45804a3cb2eb0e345bf24fee14e7c366d3bd220e5",
+   "m": 5
   },
   {
    "p": "com.odiousapps.weewxweather",
    "n": "WeeWX Weather App",
    "s": "Live weather, forecasts and alerts from your own WeeWX weather station",
-   "c": "4359b957aa3ad74b5c4b19a8777699c1deccd3cfbd50c2e31b365e88c0453201"
+   "c": "4359b957aa3ad74b5c4b19a8777699c1deccd3cfbd50c2e31b365e88c0453201",
+   "m": 14
   }
  ]
 }

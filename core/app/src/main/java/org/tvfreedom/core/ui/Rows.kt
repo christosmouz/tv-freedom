@@ -1,9 +1,5 @@
 package org.tvfreedom.core.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,9 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -44,12 +43,11 @@ fun ListRow(title: String, detail: String, status: String, modifier: Modifier = 
                 if (detail.isNotEmpty()) Text(detail, style = Tokens.Type.Footnote.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(Tokens.Space.L))
-            AnimatedContent(
-                targetState = status,
-                transitionSpec = { fadeIn(ease(Tokens.Motion.StandardMs)) togetherWith fadeOut(ease(Tokens.Motion.FastMs)) },
-                contentAlignment = Alignment.CenterEnd,
-                label = "status",
-            ) { Text(it, style = Tokens.Type.Callout.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Swap(status, contentAlignment = Alignment.CenterEnd) { Text(it, style = Tokens.Type.Callout.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
+
+/** The arrow at the end of a row that opens a page of its own. */
+@Composable
+fun Opens(tint: Color) = TvfIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tint, 24.dp)

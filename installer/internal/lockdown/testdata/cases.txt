@@ -1,0 +1,40 @@
+# Three lines per case: the record, the value now, the undo command. "-" is empty.
+1	updates.google	setting	global	ota_disable_automatic_update	null	1
+1
+settings delete global ota_disable_automatic_update
+1	updates.google	setting	global	ota_disable_automatic_update	0	1
+1
+settings put global ota_disable_automatic_update '0'
+1	dns	setting	global	private_dns_specifier	my.own.server	dns.adguard-dns.com
+x
+settings put global private_dns_specifier 'my.own.server'
+1	odd	setting	secure	some_name	it's	1
+1
+settings put secure some_name 'it'\''s'
+1	access:com.b	list	secure	enabled_accessibility_services	com.a/.One:com.b/.Two:com.c/.Three	com.a/.One:com.c/.Three
+com.a/.One:com.c/.Three
+settings put secure enabled_accessibility_services 'com.a/.One:com.b/.Two:com.c/.Three'
+1	access:com.b	list	secure	enabled_accessibility_services	com.a/.One:com.b/.Two	com.a/.One
+com.a/.One:com.c/.Three
+settings put secure enabled_accessibility_services 'com.a/.One:com.c/.Three:com.b/.Two'
+1	access:com.b	list	secure	enabled_accessibility_services	com.a/.One:com.b/.Two	com.a/.One
+com.a/.One:com.b/.Two:com.c/.Three
+-
+1	access:com.b	list	secure	enabled_accessibility_services	com.b/.Two	null
+null
+settings put secure enabled_accessibility_services 'com.b/.Two'
+1	access:com.b	list	secure	enabled_accessibility_services	com.b/.Two	null
+com.a/.One
+settings put secure enabled_accessibility_services 'com.a/.One:com.b/.Two'
+1	install:com.a	op	com.a	REQUEST_INSTALL_PACKAGES	allow	deny
+-
+appops set com.a REQUEST_INSTALL_PACKAGES allow
+1	usage:com.a	op	com.a	GET_USAGE_STATS	default	ignore
+-
+appops set com.a GET_USAGE_STATS default
+1	mic:com.a	permission	com.a	android.permission.RECORD_AUDIO	granted	revoked
+-
+pm grant com.a android.permission.RECORD_AUDIO
+1	notify:com.a	listener	com.a	com.a/com.a.In$ner	allowed	off
+-
+cmd notification allow_listener 'com.a/com.a.In$ner'

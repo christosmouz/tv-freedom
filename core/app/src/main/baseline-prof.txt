@@ -1,0 +1,18 @@
+# Compiled ahead of time, so the first start after an install or an update is
+# as quick as the ones after it. What is left after shrinking is nearly all in
+# use, so whole packages are listed instead of a recorded trace.
+HSPLorg/tvfreedom/core/home/**->**(**)**
+HSPLorg/tvfreedom/core/ui/**->**(**)**
+HSPLorg/tvfreedom/core/weather/**->**(**)**
+HSPLorg/tvfreedom/core/data/**->**(**)**
+HSPLorg/tvfreedom/core/settings/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/tv/material3/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lorg/tvfreedom/core/home/**;
+Lorg/tvfreedom/core/ui/**;
+Landroidx/compose/**;
+Landroidx/tv/material3/**;

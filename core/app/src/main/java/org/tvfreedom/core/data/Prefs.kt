@@ -5,6 +5,8 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.tvfreedom.core.setup.SetupStep
+import org.tvfreedom.core.setup.Use
 import org.tvfreedom.core.weather.Place
 import org.tvfreedom.core.weather.localeUsesFahrenheit
 
@@ -137,17 +139,31 @@ class Prefs(context: Context) {
 
     fun updateOnboarded(value: Boolean) {
         onboarded = value
-        sp.edit().putBoolean(K_ONBOARDED, value).remove(K_SETUP_STEP).apply()
+        sp.edit().putBoolean(K_ONBOARDED, value).putBoolean(K_SET_UP_BEFORE, true).remove(K_SETUP_STEP).apply()
+    }
+
+    /** True when setup is being run again, so it can be left without going through it. */
+    val setUpBefore: Boolean get() = sp.getBoolean(K_SET_UP_BEFORE, false)
+
+    /** What the owner said they watch and use. Only setup reads it, to suggest apps. */
+    var uses by mutableStateOf(
+        sp.getStringSet(K_USES, null)?.mapNotNull { id -> Use.entries.firstOrNull { it.name == id } }?.toSet() ?: setOf(Use.Streaming, Use.YouTube),
+    )
+        private set
+
+    fun updateUses(value: Set<Use>) {
+        uses = value
+        sp.edit().putStringSet(K_USES, value.map { it.name }.toSet()).apply()
     }
 
     /**
-     * Where first-run setup has got to. Kept on disk, because its last step
-     * sends the owner to Android's settings and changes what this app may do,
-     * and either can restart the app: setup then carries on where it was.
+     * Where setup has got to. Kept on disk, because one of its steps sends the
+     * owner to Android's settings and changes what this app may do, and either
+     * can restart the app: setup then carries on where it was.
      */
-    var setupStep: Int
-        get() = sp.getInt(K_SETUP_STEP, 0)
-        set(value) { sp.edit().putInt(K_SETUP_STEP, value).apply() }
+    var setupStep: SetupStep
+        get() = SetupStep.entries.firstOrNull { it.name == sp.getString(K_SETUP_STEP, null) } ?: SetupStep.Welcome
+        set(value) { sp.edit().putString(K_SETUP_STEP, value.name).apply() }
 
     companion object {
         const val MAX_NAME = 24
@@ -157,7 +173,9 @@ class Prefs(context: Context) {
         private const val K_WASH = "wash"
         private const val K_COLUMNS = "columns"
         private const val K_ONBOARDED = "onboarded"
-        private const val K_SETUP_STEP = "setup_step"
+        private const val K_SETUP_STEP = "setup_page"
+        private const val K_SET_UP_BEFORE = "set_up_before"
+        private const val K_USES = "uses"
         private const val K_NAME = "name"
         private const val K_LOOK = "look"
         private const val K_CLOCK24 = "clock24"

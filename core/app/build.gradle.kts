@@ -32,8 +32,8 @@ android {
         applicationId = "org.tvfreedom.core"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         // Where tv-freedom's own releases are published, as "owner/name" on GitHub.
         // Empty in a fork with no releases of its own: the app then never looks for a newer self.
         buildConfigField("String", "UPDATE_REPO", "\"christosmouz/tv-freedom\"")
@@ -83,4 +83,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Talks to the TV's own debugging service, so setup needs no computer. Apache 2.0.
     implementation("dev.mobile:dadb:1.2.10")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

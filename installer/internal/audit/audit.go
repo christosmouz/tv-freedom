@@ -179,7 +179,8 @@ func Run(sh Shell, opts Options) (*Report, error) {
 			continue
 		}
 		flagByPkg[p.Name] = m
-		if m.Category == known.Keep {
+		// An updater is neither: it is only turned off by an owner who asks for that.
+		if m.Category == known.Keep || m.Category == known.Updater {
 			continue
 		}
 		rep.Flagged = append(rep.Flagged, Flagged{
@@ -216,7 +217,7 @@ func Run(sh Shell, opts Options) (*Report, error) {
 		sort.Strings(names)
 		u := Uploader{UID: uid, Label: uidLabel(uid, names), Packages: names, Tx: t.Tx, Rx: t.Rx}
 		for _, n := range names {
-			if m := flagByPkg[n]; m != nil && m.Category != known.Keep {
+			if m := flagByPkg[n]; m != nil && m.Category != known.Keep && m.Category != known.Updater {
 				u.Flags = append(u.Flags, string(m.Category))
 			}
 		}

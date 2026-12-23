@@ -97,3 +97,25 @@ func TestRequiresIsAKnownCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdatersStandApart(t *testing.T) {
+	n := 0
+	for _, e := range Entries() {
+		if (e.Category == Updater) != (e.Level == LevelUpdates) {
+			t.Errorf("%s: an updater and only an updater has the level %q", e.Package, LevelUpdates)
+		}
+		if e.Category != Updater {
+			continue
+		}
+		n++
+		if e.Reports == 0 || !strings.HasSuffix(e.Source, "/debloat.txt") {
+			t.Errorf("%s: no owner's list that turns it off", e.Package)
+		}
+		if strings.HasPrefix(e.Package, "com.google.") || strings.HasPrefix(e.Package, "com.android.") {
+			t.Errorf("%s: Google's own parts are never an updater to turn off", e.Package)
+		}
+	}
+	if n == 0 {
+		t.Error("no updaters in the catalog")
+	}
+}

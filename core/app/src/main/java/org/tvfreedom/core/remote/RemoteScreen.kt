@@ -1,14 +1,16 @@
 package org.tvfreedom.core.remote
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,15 +18,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import org.tvfreedom.core.tv.lanAddress
 import org.tvfreedom.core.ui.ListRow
 import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.QrCode
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
@@ -57,7 +61,7 @@ fun RemoteScreen(onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.Xl),
             verticalArrangement = Arrangement.spacedBy(Tokens.Space.Xs),
         ) {
-            ListRow("Phone remote", "Only phones on your home network, and only after typing the code below", if (on) "On" else "Off", Modifier.focusRequester(first)) {
+            ListRow("Phone remote", "Only phones on your home network, and only after scanning the square or typing the code", if (on) "On" else "Off", Modifier.focusRequester(first)) {
                 // A phone must not switch its own remote off: a press that came from one is not the owner at the TV.
                 if (on && RemoteServer.pressedJustNow()) return@ListRow
                 on = !on
@@ -66,9 +70,16 @@ fun RemoteScreen(onDone: () -> Unit) {
                 if (on) RemoteInput.wake(context)
             }
             if (on) {
-                Row(Modifier.padding(top = Tokens.Space.M), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.M)) {
-                    Card(Modifier.weight(1.6f), "1. On the phone, open", if (address != null) "http://$address:${RemoteServer.PORT}" else "Connect the TV to a network first")
-                    Card(Modifier.weight(1f), "2. Type this code", RemoteServer.code?.chunked(3)?.joinToString(" ") ?: " ")
+                Row(Modifier.padding(top = Tokens.Space.M).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.M)) {
+                    if (address != null) QrCode(RemoteServer.scanLink("http://$address:${RemoteServer.PORT}"), Modifier.size(168.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Tokens.Space.Xs, Alignment.CenterVertically)) {
+                        if (address == null) Text("Connect the TV to a network first", style = Tokens.Type.Title3.style())
+                        else {
+                            Text("Point your phone's camera at the square, then open the link it shows.", style = Tokens.Type.Title3.style())
+                            Text("Or open this address on the phone and type the code", style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary), modifier = Modifier.padding(top = Tokens.Space.M))
+                            Text("http://$address:${RemoteServer.PORT}    " + RemoteServer.code?.chunked(3)?.joinToString(" ").orEmpty(), style = Tokens.Type.Title3.style(), maxLines = 1)
+                        }
+                    }
                 }
                 if (RemoteServer.paired > 0) {
                     ListRow(
@@ -85,16 +96,5 @@ fun RemoteScreen(onDone: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Card(modifier: Modifier, label: String, value: String) {
-    Column(
-        modifier.clip(RoundedCornerShape(Tokens.Radius.Card)).background(Tokens.Colors.FillSubtle).padding(Tokens.Space.Xl),
-        verticalArrangement = Arrangement.spacedBy(Tokens.Space.Xs),
-    ) {
-        Text(label, style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary))
-        Text(value, style = Tokens.Type.Title1.style(), maxLines = 1)
     }
 }

@@ -1,17 +1,18 @@
 package org.tvfreedom.core.ui
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -19,8 +20,13 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 
 /**
@@ -49,19 +55,55 @@ object Looks {
 }
 
 /**
- * The page background. Each look is painted once into a small image and then
- * stretched, so showing it costs one textured rectangle per frame however
- * long the screen stays up. Looks cross-fade when the choice changes.
+ * The page background, with everything that belongs to it: the look, a [glow]
+ * in some colour rising from the bottom, and a [dim] over the whole.
+ *
+ * All of it is soft, so it is put together at a quarter of the screen's size
+ * and only when something in it changes. The screen itself is then filled once
+ * per frame, with one opaque picture, however much is going on in it.
+ * [glow] is read while drawing. Looks cross-fade when the choice changes.
  */
 @Composable
-fun Backdrop(look: Look, content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(look.base)) {
-        Crossfade(targetState = look, animationSpec = ease(Tokens.Motion.SlowMs), label = "look") { shown ->
-            LookImage(shown, Modifier.fillMaxSize())
-        }
+fun Backdrop(look: Look, glow: () -> Color = { Color.Transparent }, dim: Float = 0f, content: @Composable BoxScope.() -> Unit) {
+    val image = remember(look) { renderLook(look) }
+    val last = remember { arrayOf(image) }
+    // Starts over at 0 when the look changes, with the one before it underneath.
+    val from = remember(image) { last[0].also { last[0] = image } }
+    val shown = remember(image) { Animatable(if (from === image) 1f else 0f) }
+    LaunchedEffect(shown) { if (shown.value < 1f) shown.animateTo(1f, ease(Tokens.Motion.SlowMs)) }
+    val small = rememberGraphicsLayer()
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val t = shown.value
+                val c = glow()
+                small.compositingStrategy = CompositingStrategy.Offscreen
+                small.blendMode = BlendMode.Src // opaque: nothing under it needs to be read back
+                small.record(Density(1f), LayoutDirection.Ltr, IntSize(RENDER_W, RENDER_H)) {
+                    if (t < 1f) drawImage(from)
+                    drawImage(image, alpha = t)
+                    if (c.alpha > 0f) glow(c)
+                    if (dim > 0f) drawRect(Color.Black, alpha = dim)
+                }
+                onDrawBehind {
+                    scale(size.width / RENDER_W, size.height / RENDER_H, Offset.Zero) { drawLayer(small) }
+                }
+            },
+        )
         content()
     }
 }
+
+/** A wash of one colour from the bottom of the screen. */
+private fun DrawScope.glow(c: Color) = drawRect(
+    Brush.radialGradient(
+        0f to c.copy(alpha = c.alpha * 0.42f),
+        0.5f to c.copy(alpha = c.alpha * 0.14f),
+        1f to c.copy(alpha = 0f),
+        center = Offset(size.width * 0.5f, size.height * 1.05f),
+        radius = size.width * 0.62f,
+    ),
+)
 
 /** A look as an image, at any size: full screen behind a page, or a thumbnail in the picker. */
 @Composable

@@ -2,8 +2,8 @@ package org.tvfreedom.core.store
 
 /** Where the newest release of an app is found. Always the app's own makers. */
 sealed interface Source {
-    /** A fixed address that always serves the newest release. */
-    data class Url(val url: String) : Source
+    /** A fixed address that always serves the newest release. [version], when there is one, answers with its version number. */
+    data class Url(val url: String, val version: String? = null) : Source
 
     /** The newest GitHub release; the file is picked by name for the TV's processor. */
     data class GitHub(val repo: String, val arm64: String, val arm: String? = null) : Source
@@ -12,7 +12,13 @@ sealed interface Source {
     data class FDroid(val pkg: String) : Source
 
     /** A download page of the app's makers that lists the newest file by name. */
-    data class Listing(val page: String, val file: String) : Source
+    data class Listing(val page: String, val file: String, val arm: String? = null) : Source
+
+    /** An app in a repository the owner added, see [Sources]. */
+    data class Repo(val id: String, val pkg: String) : Source
+
+    /** The newest release on a project's page the owner added. The file is picked by its name. */
+    data class Page(val forge: Forge, val site: String, val project: String) : Source
 
     /**
      * Not open source and only published in app stores. Pressing it opens the
@@ -26,7 +32,7 @@ sealed interface Source {
  * One app the owner can install with a single press.
  *
  * [cert] is the SHA-256 of the certificate the app's makers sign with, read
- * from their own release on 2026-12-06. A download signed by anyone else is
+ * from their own release file, last on 2026-12-23. A download signed by anyone else is
  * refused, so a hijacked release page cannot push a fake app onto the TV.
  */
 data class StoreApp(
@@ -38,106 +44,300 @@ data class StoreApp(
     val cert: String,
     /** False for apps that only turn up in a search, to keep the page short. */
     val listed: Boolean = true,
+    /** Roughly how large the download is, in megabytes. Zero when nobody knows. */
+    val mb: Int = 0,
+    /** Other headings of Get apps it belongs under, besides [group]. */
+    val also: List<String> = emptyList(),
 )
+
+/** The headings of Get apps. */
+object Shelf {
+    const val SERVER = "Your own server"
+    const val VIDEO = "Video"
+    const val LIVE = "Live TV"
+    const val STREAMING = "Streaming"
+    const val MUSIC = "Music"
+    const val GAMES = "Games"
+    const val BROWSERS = "Browsers"
+    const val TOOLS = "Files and tools"
+    const val HOME = "Home and photos"
+    const val STORES = "More apps"
+
+    /** In the order they are shown. */
+    val all = listOf(VIDEO, STREAMING, LIVE, MUSIC, GAMES, BROWSERS, TOOLS, HOME, SERVER, STORES)
+}
 
 /**
  * The apps tv-freedom suggests. Every entry it downloads itself is open
- * source and has a TV interface, and was installed and opened on a test TV
- * before it was listed. Two are not there yet: for LocalSend and WG Tunnel
- * the TV launcher and the signer were read from the release file, and the
- * install has still to be run. [Source.Store] entries are the closed apps
- * people expect on a TV; those are fetched by a store, never by tv-freedom.
- * Each one is the TV edition of the app, checked against its store page on
- * 2026-12-06.
+ * source, comes from its makers or F-Droid, runs on a 32-bit TV with Android
+ * 12, and was opened and moved through with a remote's keys on a test TV
+ * before it was listed. Two were read but not opened: LocalSend and WG
+ * Tunnel. [Source.Store] entries are the closed apps people expect on a TV;
+ * those are fetched by a store, never by tv-freedom. Each one is the TV
+ * edition of the app, checked against its store page on 2026-12-06.
  */
 object Catalog {
     private fun gh(repo: String, file: String) = Source.Url("https://github.com/$repo/releases/latest/download/$file")
 
-    private fun store(pkg: String, name: String, blurb: String, group: String = SEARCH_ONLY) =
-        StoreApp(pkg, name, blurb, group, Source.Store, "", listed = group != SEARCH_ONLY)
+    private fun store(pkg: String, name: String, blurb: String, group: String = SEARCH_ONLY, also: List<String> = emptyList()) =
+        StoreApp(pkg, name, blurb, group, Source.Store, "", listed = group != SEARCH_ONLY, also = also)
 
     private const val SEARCH_ONLY = "From your app store"
 
     val apps = listOf(
         StoreApp(
-            "io.gh.reisxd.tizentube.cobalt", "TizenTube", "YouTube without ads or sponsor segments", "Watch",
+            "io.gh.reisxd.tizentube.cobalt", "TizenTube", "YouTube without ads or sponsor segments", Shelf.VIDEO,
             Source.GitHub("reisxd/TizenTubeCobalt", arm64 = """cobalt-arm64\.apk""", arm = """cobalt-arm\.apk"""),
             "378ea3935af1b95c32f6ce193f4ff7f420cdc2d7160c8c866d28d6a91042ec9a",
+            mb = 81,
         ),
         StoreApp(
-            "org.smarttube.stable", "SmartTube", "Another ad-free YouTube, with its own player", "Watch",
-            Source.GitHub(
-                "yuliskov/SmartTube",
-                arm64 = """SmartTube_stable_.*_arm64-v8a\.apk""",
-                arm = """SmartTube_stable_.*_armeabi-v7a\.apk""",
-            ),
+            "org.smarttube.stable", "SmartTube", "Another ad-free YouTube, with its own player", Shelf.VIDEO,
+            Source.GitHub("yuliskov/SmartTube", arm64 = """SmartTube_stable_.*_arm64-v8a\.apk""", arm = """SmartTube_stable_.*_armeabi-v7a\.apk"""),
             "109735aa24fe85e2e1623ebb3b1ecc4bf4263f4c6374e4411d646bfa2eda482a",
+            mb = 26,
         ),
         StoreApp(
-            "org.jellyfin.androidtv", "Jellyfin", "Your own films, shows and music from your server", "Watch",
-            Source.GitHub("jellyfin/jellyfin-androidtv", arm64 = """jellyfin-androidtv-v.*-release\.apk"""),
-            "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131",
+            "org.videolan.vlc", "VLC", "Plays any video or music file, also from a shared folder", Shelf.VIDEO,
+            Source.Listing("https://get.videolan.org/vlc-android/last/", """VLC-Android-[0-9.]+-arm64-v8a\.apk""", arm = """VLC-Android-[0-9.]+-armeabi-v7a\.apk"""),
+            "c8768d2cea0c4b622e419b4b4715981946821e4ebc035fb41776cad395a7f68e",
+            mb = 47, also = listOf(Shelf.TOOLS, Shelf.SERVER),
         ),
         StoreApp(
-            "com.fgl27.twitch", "SmartTwitchTV", "Twitch, built for the remote", "Watch",
+            "org.courville.nova", "NOVA Video Player", "Films and shows from a USB drive or shared folder, with posters", Shelf.VIDEO,
+            Source.GitHub("nova-video-player/aos-AVP", arm64 = """org\.courville\.nova-.*-arm64-v8a-release\.apk""", arm = """org\.courville\.nova-.*-armeabi-v7a-release\.apk"""),
+            "05af6804bcad9e7e6d22d2ffc39fca1857a4aeb4385097cad91b11e5bac1f615",
+            mb = 31, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.fgl27.twitch", "SmartTwitchTV", "Twitch, built for the remote", Shelf.VIDEO,
             Source.GitHub("fgl27/SmartTwitchTV", arm64 = """SmartTV_twitch_.*\.apk"""),
             "838d9d90b5bcaa89c7376948b0d8da141c2d0cbba3b983b02a0c443dd63744d9",
-        ),
-        store("org.videolan.vlc", "VLC", "Plays any video or music file", "Watch"),
-        store("com.plexapp.android", "Plex", "Your own films and shows from a Plex server", "Watch"),
-        store("com.netflix.ninja", "Netflix", "Films and series", "Streaming"),
-        store("com.amazon.amazonvideo.livingroom", "Prime Video", "Films, series and sport", "Streaming"),
-        store("com.disney.disneyplus", "Disney+", "Disney, Pixar, Marvel and Star Wars", "Streaming"),
-        store("com.apple.atve.androidtv.appletv", "Apple TV", "Apple's films and series", "Streaming"),
-        store("com.wbd.stream", "HBO Max", "HBO series and Warner films", "Streaming"),
-        store("com.spotify.tv.android", "Spotify", "Music and podcasts", "Listen"),
-        store("app.symfonik.music.player", "Symfonium", "Music from your Navidrome, Jellyfin or Plex server", "Listen"),
-        StoreApp(
-            "nl.giejay.android.tv.immich", "Immich", "Your photo library from your Immich server", "Home",
-            Source.GitHub("giejay/Immich-Android-TV", arm64 = """ImmichTV-.*\.apk"""),
-            "7a93fe91a13acf08b6a03ac30dba58eebf0b6d6641fabd945afb0e8554d39866",
+            mb = 4,
         ),
         StoreApp(
-            "com.neilturner.aerialviews", "Aerial Views", "Slow aerial films as a screensaver", "Home",
-            Source.GitHub("theothernt/AerialViews", arm64 = """aerial-views-.*\.apk"""),
-            "383b3b2df6d2b17cec60542c576408b0deae502f37749eb5ac7fef2f206fa51b",
+            "dev.anilbeesetti.nextplayer", "Next Player", "A simple player for the videos on the TV", Shelf.VIDEO,
+            Source.GitHub("anilbeesetti/nextplayer", arm64 = """nextplayer-v.*-arm64-v8a\.apk""", arm = """nextplayer-v.*-armeabi-v7a\.apk"""),
+            "d37cabf3676cf58224fb242c8dd209129d05880379295faaa6d0fb607bec131b",
+            mb = 20,
         ),
         StoreApp(
-            "com.limelight", "Moonlight", "Play your PC's games on the TV", "Play",
+            "is.xyz.mpv", "mpv", "A plain player for files and links, for people who like settings", Shelf.VIDEO,
+            Source.GitHub("mpv-android/mpv-android", arm64 = """app-default-arm64-v8a-release\.apk""", arm = """app-default-armeabi-v7a-release\.apk"""),
+            "fae7f9d02385cc24d96e88436603e23ea6aec7649ad1250abbb4837daab82fff",
+            mb = 31,
+        ),
+
+        store("com.netflix.ninja", "Netflix", "Films and series", Shelf.STREAMING),
+        store("com.amazon.amazonvideo.livingroom", "Prime Video", "Films, series and sport", Shelf.STREAMING),
+        store("com.disney.disneyplus", "Disney+", "Disney, Pixar, Marvel and Star Wars", Shelf.STREAMING),
+        store("com.apple.atve.androidtv.appletv", "Apple TV", "Apple's films and series", Shelf.STREAMING),
+        store("com.wbd.stream", "HBO Max", "HBO series and Warner films", Shelf.STREAMING),
+
+        StoreApp(
+            "app.opentv", "OpenTV", "Plays the TV channel lists you already have, with a guide", Shelf.LIVE,
+            gh("opentvproject/opentv", "opentv.apk"),
+            "6cde8138856a8b1420da82a5f39fb75e39ec3e3e85bbfec09c0891319253e527",
+            mb = 12,
+        ),
+        StoreApp(
+            "com.aeriotv.android", "AerioTV", "Live TV from your Dispatcharr server or your own channel list", Shelf.LIVE,
+            Source.GitHub("jonzey231/AerioTV-Android", arm64 = """AerioTV-[0-9.]+\.apk"""),
+            "ab94078f621e6b65b75d1bf1f49a1b2fd657cc6629eb4729cae5e74d280df005",
+            mb = 14, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "tv.own.owntv", "OwnTV", "Another player for your own channel lists", Shelf.LIVE,
+            gh("ahXN00/OwnTV", "OwnTV.apk"),
+            "e8fbd2f2f7d0823fa78752cf24ce67f44656d6a6d5174e317acab5ac25652ce7",
+            mb = 63,
+        ),
+
+        store("com.spotify.tv.android", "Spotify", "Music and podcasts", Shelf.MUSIC),
+        StoreApp(
+            "com.armanmaurya.internetradio", "Internet Radio", "Thousands of radio stations from all over the world", Shelf.MUSIC,
+            Source.FDroid("com.armanmaurya.internetradio"),
+            "cea0d7863936fda44846d3701f47076ee5b0c7fef337712d1785a98795fbba95",
+            mb = 20,
+        ),
+        StoreApp(
+            "com.craftworks.music", "Chora", "Music from your Navidrome or Subsonic server", Shelf.MUSIC,
+            Source.GitHub("CraftWorksMC/Chora", arm64 = """Chora-v.*-Release\.apk"""),
+            "e9bb5b8ae10a9bea918b34148d6de6666321660b9cc7e29e29ea81d9133e8d66",
+            mb = 5, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "net.asksakis.massdroidv2.tv", "MassDroid TV", "Music from your Music Assistant server, on any speaker at home", Shelf.MUSIC,
+            Source.FDroid("net.asksakis.massdroidv2.tv"),
+            "dc753bb1448a837f4fc3731a477b3e2b3f1c81b611eec784dfdc950d5816ddf1",
+            mb = 7, also = listOf(Shelf.SERVER),
+        ),
+        store("app.symfonik.music.player", "Symfonium", "Music from your Navidrome, Jellyfin or Plex server", Shelf.MUSIC, also = listOf(Shelf.SERVER)),
+
+        StoreApp(
+            "com.limelight", "Moonlight", "Play your PC's games on the TV", Shelf.GAMES,
             gh("moonlight-stream/moonlight-android", "app-nonRoot-release.apk"),
             "d6ce3a4df15060fe488fe52441a549dee4ba199b36e2cb1ed9085cca8bfa1aca",
-        ),
-        store("com.valvesoftware.steamlink", "Steam Link", "Play your Steam games on the TV", "Play"),
-        store("com.nvidia.geforcenow", "GeForce NOW", "Play PC games from Nvidia's servers", "Play"),
-        StoreApp(
-            "io.github.jqssun.airplay", "AirPlay receiver", "Send video, music or your screen from an iPhone, iPad or Mac", "Tools",
-            gh("jqssun/android-airplay-server", "app-release.apk"),
-            "64ca1fa39ddf9e0e89c57d73fb681d2a5b35ae20f071771e2eb401b5032ef1a9",
+            mb = 11, also = listOf(Shelf.SERVER),
         ),
         StoreApp(
-            "com.phlox.tvwebbrowser", "TV Bro", "A web browser that works with a remote", "Tools",
+            "com.swordfish.lemuroid", "Lemuroid", "Plays the old console games you own", Shelf.GAMES,
+            Source.GitHub("Swordfish90/Lemuroid", arm64 = """lemuroid-app-free-dynamic-release\.apk"""),
+            "4fa1cb59ea4d8ca8555315eba215205f667975ba8985bbe736904f21bfebbeaf",
+            mb = 12,
+        ),
+        StoreApp(
+            "com.limelight.noir", "Artemis", "Moonlight with more settings, made for Apollo", Shelf.GAMES,
+            gh("ClassicOldSong/moonlight-android", "artemis-nonRoot_game-release.apk"),
+            "d06f9a5fadeddef3910b1506e7a24d1c628ce42e72ba3660340dbb9f5dea81d6",
+            mb = 12,
+        ),
+        store("com.valvesoftware.steamlink", "Steam Link", "Play your Steam games on the TV", Shelf.GAMES),
+        store("com.nvidia.geforcenow", "GeForce NOW", "Play PC games from Nvidia's servers", Shelf.GAMES),
+
+        StoreApp(
+            "com.phlox.tvwebbrowser", "TV Bro", "A web browser that works with a remote", Shelf.BROWSERS,
             Source.GitHub("truefedex/tv-bro", arm64 = """tvbro-.*-generic-geckoExcluded\.apk"""),
             "1e5124be7e7fcb7a6462b47a42a8567863c6fccc6fe7708cd278be4f43047c75",
+            mb = 4,
         ),
         StoreApp(
-            "org.localsend.localsend_app", "LocalSend", "Send files to the TV from a phone or computer", "Tools",
+            "com.phlox.tvwebbrowser.gecko", "TV Bro with Gecko", "TV Bro with Firefox's engine, for sites that fail in the other one", Shelf.BROWSERS,
+            Source.GitHub("truefedex/tv-bro", arm64 = """tvbro-.*-generic-geckoIncluded-arm64-v8a\.apk""", arm = """tvbro-.*-generic-geckoIncluded-armeabi-v7a\.apk"""),
+            "5aa54ff8346c6aa7659cd6330a3f6fb3ca6971f67f2da42f90909024986f6540",
+            mb = 156,
+        ),
+        StoreApp(
+            "net.slions.fulguris.full.fdroid", "Fulguris", "A browser with tabs you can save, best with a mouse", Shelf.BROWSERS,
+            Source.FDroid("net.slions.fulguris.full.fdroid"),
+            "66958f3366388c23ca1a3cbfd91545cca4abf3e79edaab4fe988213e392b07a1",
+            mb = 9,
+        ),
+
+        StoreApp(
+            "me.zhanghai.android.files", "Material Files", "Files on the TV and in shared folders on your network", Shelf.TOOLS,
+            Source.GitHub("zhanghai/MaterialFiles", arm64 = """app-release-universal\.apk"""),
+            "873b9b60c77cf7f3cd5fae66d0fe112c4a86973e118ee8a29c346c4c673c97f0",
+            mb = 14, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "org.localsend.localsend_app", "LocalSend", "Send files to the TV from a phone or computer", Shelf.TOOLS,
             Source.GitHub("localsend/localsend", arm64 = """LocalSend-.*-android-arm64v8\.apk""", arm = """LocalSend-.*-android-arm32v7\.apk"""),
             "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
+            mb = 40,
         ),
         StoreApp(
-            "com.wireguard.android", "WireGuard", "Connects the TV to your own VPN", "Tools",
+            "io.github.jqssun.airplay", "AirPlay receiver", "Send video, music or your screen from an iPhone, iPad or Mac", Shelf.TOOLS,
+            gh("jqssun/android-airplay-server", "app-release.apk"),
+            "64ca1fa39ddf9e0e89c57d73fb681d2a5b35ae20f071771e2eb401b5032ef1a9",
+            mb = 27,
+        ),
+        StoreApp(
+            "com.weenas.castbay", "CastBay", "Receives AirPlay and DLNA from phones and computers", Shelf.TOOLS,
+            gh("weenas/castbay", "CastBay.apk"),
+            "a33fd34b57c7320068ccbcc2a5ee0c58e6112288048a80e609c98bc68a753d8d",
+            mb = 8,
+        ),
+        StoreApp(
+            "com.futo.fcast.receiver", "FCast Receiver", "Casting without Google, from Grayjay and other apps", Shelf.TOOLS,
+            Source.Url("https://dl.fcast.org/android/fcast-release.apk", version = "https://dl.fcast.org/android/fcast-version.txt"),
+            "ef81eda98f617f7f1707d80509f28dae4e50f56e41e077eb3024d9c9072d074e",
+            mb = 56,
+        ),
+        StoreApp(
+            "com.wireguard.android", "WireGuard", "Connects the TV to your own VPN", Shelf.TOOLS,
             Source.Listing("https://download.wireguard.com/android-client/", """com\.wireguard\.android-[0-9.]+\.apk"""),
             "84a13fa2c4e0064b0c11654b8a86574b7a9b9352a3834cee32455b061c3d4127",
+            mb = 17, also = listOf(Shelf.SERVER),
         ),
         StoreApp(
-            "org.fdroid.fdroid", "F-Droid", "A store with thousands of open-source apps", "More apps",
+            "com.tailscale.ipn", "Tailscale", "Reach your home network from anywhere. Needs an account", Shelf.TOOLS,
+            Source.GitHub("tailscale/tailscale-android", arm64 = """tailscale-android-universal-[0-9.]+\.apk"""),
+            "5cdb295551bfe1a087fed6acda07141c6c929fa7c29bd273a7092813acc434bf",
+            mb = 108, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "io.netbird.client", "NetBird", "A private network between your devices, also from your own server", Shelf.TOOLS,
+            Source.GitHub("netbirdio/android-client", arm64 = """netbird-v.*\.apk"""),
+            "5e60a0abc611aab42b79737a2d2beb9ec712de98e75b82dfceadacda29e93d9f",
+            listed = false,
+            mb = 243, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.github.catfriend1.syncthingfork", "Syncthing-Fork", "Keeps folders the same on the TV and your other devices", Shelf.TOOLS,
+            Source.GitHub("researchxxl/syncthing-android", arm64 = """com\.github\.catfriend1\.syncthingfork_release_v[0-9.]+_arm64-v8a\.apk""", arm = """com\.github\.catfriend1\.syncthingfork_release_v[0-9.]+_armeabi-v7a\.apk"""),
+            "d374b8de5057013143c7d1515a015598c2df403be8160cae01a58c227e6e86aa",
+            mb = 20, also = listOf(Shelf.SERVER),
+        ),
+
+        StoreApp(
+            "com.neilturner.aerialviews", "Aerial Views", "Slow aerial films as a screensaver", Shelf.HOME,
+            Source.GitHub("theothernt/AerialViews", arm64 = """aerial-views-.*\.apk"""),
+            "383b3b2df6d2b17cec60542c576408b0deae502f37749eb5ac7fef2f206fa51b",
+            mb = 10,
+        ),
+        StoreApp(
+            "io.homeassistant.companion.android.minimal", "Home Assistant", "Your lights, heating and the rest of your smart home", Shelf.HOME,
+            gh("home-assistant/android", "app-minimal-release.apk"),
+            "11194ba809b42ddf0e1a7dec6842a59c7ff1119c5482e95febffd5c6014daa5a",
+            mb = 78, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "nl.giejay.android.tv.immich", "Immich", "Your photo library from your Immich server", Shelf.HOME,
+            Source.GitHub("giejay/Immich-Android-TV", arm64 = """ImmichTV-.*\.apk"""),
+            "7a93fe91a13acf08b6a03ac30dba58eebf0b6d6641fabd945afb0e8554d39866",
+            mb = 53, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.immichframe.immichframe", "ImmichFrame", "Turns the TV into a photo frame, from your ImmichFrame server", Shelf.HOME,
+            Source.GitHub("immichFrame/ImmichFrame_Android", arm64 = """ImmichFrame_v.*\.apk"""),
+            "12a28419259d6a6e3b74bd743f3615092c2ce235f33c2e0b79c71e083ccfbfb9",
+            mb = 3, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "ua.com.radiokot.photoprism", "Gallery for PhotoPrism", "Your photo library from your PhotoPrism server", Shelf.HOME,
+            Source.GitHub("Radiokot/photoprism-android-client", arm64 = """ua\.com\.radiokot\.photoprism-[0-9.]+\.apk"""),
+            "e7da1b20559ba52c615cfddeb770e59db792718637678ae635e357a472455d0a",
+            mb = 19, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "site.leos.apps.lespas", "Les Pas", "Photo albums from your Nextcloud", Shelf.HOME,
+            Source.FDroid("site.leos.apps.lespas"),
+            "d3619f34b38a005ed05ad0305bde31af3c5cab3043c855de6fc704197a965f1b",
+            mb = 50, also = listOf(Shelf.SERVER),
+        ),
+
+        StoreApp(
+            "org.jellyfin.androidtv", "Jellyfin", "Your own films, shows and music from your server", Shelf.SERVER,
+            Source.GitHub("jellyfin/jellyfin-androidtv", arm64 = """jellyfin-androidtv-v.*-release\.apk"""),
+            "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131",
+            mb = 30, also = listOf(Shelf.VIDEO),
+        ),
+        StoreApp(
+            "com.github.damontecres.wholphin", "Wholphin", "Another way to watch your Jellyfin server", Shelf.SERVER,
+            Source.GitHub("damontecres/Wholphin", arm64 = """Wholphin-arm64-v8a\.apk""", arm = """Wholphin-armeabi-v7a\.apk"""),
+            "e54fda99b452214b3522deb5de14e2dddc06da8de5db1fa7591dce2d80af96a8",
+            mb = 42, also = listOf(Shelf.VIDEO),
+        ),
+        store("com.plexapp.android", "Plex", "Your own films and shows from a Plex server", Shelf.SERVER, also = listOf(Shelf.VIDEO)),
+
+        StoreApp(
+            "org.fdroid.fdroid", "F-Droid", "A store with thousands of open-source apps", Shelf.STORES,
             Source.Url("https://f-droid.org/F-Droid.apk"),
             "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+            mb = 13,
         ),
         StoreApp(
-            "com.aurora.store", "Aurora Store", "Play Store apps without a Google account", "More apps",
+            "com.aurora.store", "Aurora Store", "Play Store apps without a Google account", Shelf.STORES,
             Source.FDroid("com.aurora.store"),
             "5c83c7672b929955dc0a1db89a5e6ae4389e2eae7ec939956041694e5815f532",
+            mb = 9,
+        ),
+        StoreApp(
+            "com.looker.droidify", "Droid-ify", "A lighter store for the same open-source apps as F-Droid", Shelf.STORES,
+            gh("Droid-ify/client", "app-release.apk"),
+            "ed8859c55af311162658b94af982b9f091dcd27628d4de3486d1217ebf3c9935",
+            mb = 6,
         ),
         // Found by searching only.
         store("com.google.android.youtube.tv", "YouTube", "The official app, with ads"),
@@ -162,10 +362,10 @@ object Catalog {
         store("com.lonelycatgames.Xplore", "X-plore", "File manager"),
         store("com.yablio.sendfilestotv", "Send files to TV", "Send files to the TV from a phone"),
         StoreApp(
-            "com.zaneschepke.wireguardautotunnel", "WG Tunnel", "WireGuard that connects by itself, with rules per network", "Tools",
+            "com.zaneschepke.wireguardautotunnel", "WG Tunnel", "WireGuard that connects by itself, with rules per network", Shelf.TOOLS,
             Source.GitHub("wgtunnel/android", arm64 = """wgtunnel-standalone-v.*-arm64\.apk""", arm = """wgtunnel-standalone-v.*-armv7\.apk"""),
             "5204d82e766e8aa14dcbb06dc70aebae2bdd812d4d6203cd521a8a685d7d3d80",
-            listed = false,
+            listed = false, mb = 19,
         ),
     )
 }

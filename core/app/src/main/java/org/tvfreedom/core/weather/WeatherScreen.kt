@@ -1,11 +1,6 @@
 package org.tvfreedom.core.weather
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,8 +41,8 @@ import org.tvfreedom.core.home.rememberNow
 import org.tvfreedom.core.ui.DisplayStyle
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.ease
 import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfTextField
 import org.tvfreedom.core.ui.pointerInUse
@@ -56,7 +51,6 @@ import org.tvfreedom.core.ui.style
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-private val Swap = fadeIn(ease(Tokens.Motion.StandardMs)) togetherWith fadeOut(ease(Tokens.Motion.FastMs))
 
 /** The weather for the owner's town, and the place to pick that town. */
 @Composable
@@ -77,7 +71,7 @@ fun WeatherScreen(prefs: Prefs, onDone: () -> Unit) {
             action = "Done",
             onAction = onDone,
         )
-        AnimatedContent(picking, transitionSpec = { Swap }, label = "weather", modifier = Modifier.weight(1f)) { pick ->
+        Swap(picking, Modifier.weight(1f)) { pick ->
             if (pick) {
                 TownPicker(
                     onPick = {
@@ -112,7 +106,7 @@ private fun ReportView(prefs: Prefs, onChange: () -> Unit, onOff: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.SafeX)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
-            AnimatedContent(report, transitionSpec = { Swap }, label = "report") { r ->
+            Swap(report) { r ->
                 if (r == null) {
                     Text(
                         if (Weather.failed) "The weather service did not answer. It will be tried again." else "Getting the weather",
@@ -236,7 +230,7 @@ private fun TownPicker(onPick: (Place) -> Unit) {
             action = ImeAction.Search,
         )
         Spacer(Modifier.height(Tokens.Space.M))
-        AnimatedContent(results to failed, transitionSpec = { Swap }, label = "towns") { (found, down) ->
+        Swap(results to failed) { (found, down) ->
             when {
                 down -> Note("The town search did not answer. Check the TV's connection.")
                 found == null -> Note(if (query.trim().length < 2) "" else "Searching")

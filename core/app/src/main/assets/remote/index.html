@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
-<meta name="theme-color" content="#3a1d4f">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#8a3a35">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,212 +12,322 @@
 <link rel="icon" href="/icon.png">
 <title>Remote</title>
 <style>
+  @property --a { syntax: '<color>'; inherits: true; initial-value: #8a4a3c; }
+  @property --b { syntax: '<color>'; inherits: true; initial-value: #6a3f63; }
+  @property --c { syntax: '<color>'; inherits: true; initial-value: #45304f; }
   :root {
-    --label: #fff; --dim: rgba(255,255,255,.66); --faint: rgba(255,255,255,.42);
-    --glass: rgba(255,255,255,.11); --glass-hi: rgba(255,255,255,.2); --edge: rgba(255,255,255,.16);
-    --spring: cubic-bezier(.3,1.4,.5,1);
+    --label: #fff; --dim: rgba(255,255,255,.88); --ink: #2c2230; --cream: #fff6ee;
+    --glass: rgba(255,255,255,.13); --card: rgba(12,8,20,.26); --glass-hi: rgba(255,255,255,.3); --line: rgba(255,255,255,.18);
+    --spring: cubic-bezier(.3,1.4,.5,1); --gap: 14px; --key: 70px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
     font: 16px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
     color: var(--label); -webkit-user-select: none; user-select: none; touch-action: none;
-    background:
-      radial-gradient(120% 70% at 0% 0%, #b4541f 0%, transparent 60%),
-      radial-gradient(110% 70% at 100% 0%, #8a2456 0%, transparent 62%),
-      radial-gradient(120% 80% at 50% 100%, #2a2a86 0%, transparent 70%),
-      #3a1d4f;
+    background: radial-gradient(120% 62% at 0% 0%, var(--a), transparent 78%), radial-gradient(120% 62% at 100% 0%, var(--b), transparent 78%), var(--c);
+    transition: --a 1.1s linear, --b 1.1s linear, --c 1.1s linear;
   }
-  button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
-  svg { width: 26px; height: 26px; display: block; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; touch-action: pan-x pan-y; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  svg { width: 26px; height: 26px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   svg.solid { fill: currentColor; stroke: none; }
+  h2, h3, p { margin: 0; }
   .hidden { display: none !important; }
 
-  #app { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; display: flex; flex-direction: column;
-    padding: calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 12px); }
+  #app { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap);
+    padding: calc(env(safe-area-inset-top) + 8px) 20px calc(env(safe-area-inset-bottom) * .6 + 12px); }
 
-  /* Top bar */
-  header { display: flex; align-items: center; height: 44px; flex: none; }
-  header .side { width: 44px; flex: none; }
-  #title { flex: 1; text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #title i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; margin-right: 8px; vertical-align: 2px; transition: background .3s; }
-  #title.off i { background: #ff9f0a; }
-  .power { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); transition: transform .2s var(--spring), background .15s; }
-  .power svg { width: 21px; height: 21px; stroke-width: 2.4; }
-  .power.down { transform: scale(.88); background: var(--glass-hi); }
-
-  #title { background: none; border: 0; color: inherit; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
-  #title svg { display: inline-block; width: 13px; height: 13px; margin-left: 5px; vertical-align: -1px; stroke-width: 3; opacity: .6; }
-
-  /* Now playing */
-  #now { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; margin-bottom: 12px; border-radius: 22px; background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--edge); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-  #art { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; background: rgba(0,0,0,.2); }
-  #now .meta { flex: 1; min-width: 0; }
-  #now b, #now small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #now b { font-size: 15px; font-weight: 600; } #now small { font-size: 12.5px; color: var(--dim); margin-top: 1px; }
-  #bar { position: relative; height: 22px; margin: 2px 0 -6px; touch-action: none; }
-  #bar::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.2); }
-  #fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: #fff; width: 0; }
-  #bar.drag #fill { height: 8px; top: 7px; border-radius: 4px; } #bar.drag::before { height: 8px; top: 7px; border-radius: 4px; }
-  #npTime { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); }
-
-  /* Sheet */
-  #shade { position: fixed; inset: 0; background: rgba(20,8,36,.45); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 3; }
-  #sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 430px; margin: 0 auto; z-index: 4; padding: 10px 20px calc(env(safe-area-inset-bottom) + 22px);
-    border-radius: 30px 30px 0 0; background: rgba(62,34,84,.82); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6);
-    box-shadow: inset 0 0 0 1px var(--edge); transform: translateY(105%); transition: transform .42s cubic-bezier(.2,1,.3,1); touch-action: manipulation; max-height: 86vh; overflow-y: auto; }
-  body.sheet #shade { opacity: 1; pointer-events: auto; } body.sheet #sheet { transform: none; }
-  #sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); margin: 0 auto 14px; }
-  #sheet h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 18px 4px 10px; }
-  .chips { display: flex; gap: 8px; }
-  .chips button { flex: 1; height: 44px; border-radius: 14px; font-weight: 600; font-size: 15px; background: rgba(255,255,255,.12); transition: transform .2s var(--spring), background .15s; }
-  .chips button.on { background: #fff; color: #3a1d4f; }
-  .chips button:active { transform: scale(.93); }
-  .rowbtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.12); text-align: left; margin-bottom: 8px; }
-  .rowbtn svg { flex: none; } .rowbtn b { display: block; font-size: 16px; font-weight: 600; } .rowbtn small { display: block; font-size: 13px; color: var(--dim); margin-top: 1px; }
-  .rowbtn:active { background: rgba(255,255,255,.2); }
-  #steps { font-size: 14px; color: var(--dim); line-height: 1.45; }
-  #steps ol { padding-left: 20px; margin: 8px 0; } #steps li { margin-bottom: 6px; }
-  #steps code { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.25); color: #fff; font: 12.5px ui-monospace, Menlo, monospace; word-break: break-all; -webkit-user-select: all; user-select: all; }
-  #banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 12px; border-radius: 18px; background: rgba(255,255,255,.92); color: #3a1d4f; font-size: 14px; font-weight: 500; touch-action: manipulation; }
-  #banner button { flex: none; font-weight: 700; color: #3a1d4f; padding: 6px 4px; }
-  #bannerText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  #assist { margin: 2px 0 8px; }
-  #assist p { margin: 0 4px 10px; font-size: 14px; color: var(--dim); line-height: 1.45; }
-  #assist .line { margin-bottom: 8px; }
-  #assist code { display: block; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.25); color: #fff; font: 12.5px ui-monospace, Menlo, monospace; word-break: break-all; -webkit-user-select: all; user-select: all; }
+  /* Top: power, which TV, its screen */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 44px; flex: none; }
+  .round { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); transition: transform .2s var(--spring), background .15s, color .15s; }
+  .round svg { width: 21px; height: 21px; stroke-width: 2.3; }
+  .round:active, .round.down { transform: scale(.9); background: var(--glass-hi); }
+  .round.on { background: var(--cream); color: var(--ink); }
+  #title { min-width: 0; height: 44px; padding: 0 14px; display: flex; align-items: center; font-size: 17px; font-weight: 600; letter-spacing: -.2px; border-radius: 22px; }
+  #name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #title i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5fe39a; margin-right: 8px; transition: background .3s; }
+  #title.off i { background: #ffc24b; }
 
   /* Views */
-  #views { flex: 1; position: relative; min-height: 0; margin-top: 10px; }
-  .view { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transform: scale(.985); transition: opacity .22s ease, transform .22s ease; }
-  .view.on { opacity: 1; pointer-events: auto; transform: none; }
+  #views { flex: 1; position: relative; min-height: 0; }
+  .view { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; visibility: hidden; transform: scale(.985); transition: opacity .2s ease, transform .2s ease, visibility 0s .2s; }
+  .view.on { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease, transform .2s ease; }
+  #remoteView { gap: var(--gap); }
 
-  /* Touch surface */
-  #pad { flex: 1; min-height: 150px; position: relative; border-radius: 38px; overflow: hidden; touch-action: none;
-    background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.07));
-    box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,.22), 0 18px 40px rgba(20,6,40,.28);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
-    transition: transform .25s var(--spring); }
-  #pad.press { transform: scale(.985); }
-  #eye { position: absolute; left: 12px; top: 12px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: rgba(255,255,255,.55);
-    background: rgba(255,255,255,.08); transition: background .15s, color .15s, transform .2s var(--spring); z-index: 1; }
-  #eye svg { width: 20px; height: 20px; }
-  #eye.on { background: #fff; color: #3a1d4f; }
-  #eye:active { transform: scale(.9); }
-  #mirror { flex: none; position: relative; aspect-ratio: 16/9; margin-bottom: 12px; border-radius: 22px; overflow: hidden; background: rgba(0,0,0,.28);
-    box-shadow: inset 0 0 0 1px var(--edge), 0 14px 30px rgba(20,6,40,.3); touch-action: manipulation; }
-  #mirror img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #mirror span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--dim); }
-  #mirror.live span { display: none; }
-  #veil { position: absolute; inset: 0; display: none; align-items: center; gap: 14px; padding: 16px; background: linear-gradient(135deg, rgba(120,60,110,.55), rgba(40,36,120,.55)); }
+  /* The place above the pad: favorites, or what is playing, or the TV's screen */
+  #stage { flex: none; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  #stage:not(:has(> :not(.hidden))) { display: none; }
+  #quick { display: flex; gap: 10px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; scroll-snap-type: x proximity; scroll-padding: 0 20px; }
+  #quick::-webkit-scrollbar { display: none; }
+  #quick .app { flex: none; width: 104px; border-radius: 15px; scroll-snap-align: start; }
+  #quick .app span { font-size: 12.5px; padding: 6px; }
+
+  #now { padding: 12px 12px 4px; border-radius: 24px; background: var(--card); }
+  #now .what { display: flex; align-items: center; gap: 12px; }
+  #art { width: 48px; height: 48px; border-radius: 11px; object-fit: cover; flex: none; background: rgba(12,8,20,.25); }
+  #now .meta { flex: 1; min-width: 0; }
+  #now b, #now small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #now b { font-size: 16px; font-weight: 600; letter-spacing: -.2px; } #now small { font-size: 13px; color: var(--dim); margin-top: 1px; }
+  #track { display: flex; align-items: center; gap: 6px; margin: 0 -4px; }
+  #track button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; transition: transform .2s var(--spring), background .15s; }
+  #track button:active { transform: scale(.88); background: var(--glass); }
+  #track button svg { width: 25px; height: 25px; stroke-width: 1.9; } #track text { font: 700 8.5px -apple-system, sans-serif; fill: currentColor; stroke: none; text-anchor: middle; }
+  #track time { flex: none; min-width: 34px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); } #npLeft { text-align: right; }
+  #bar { flex: 1; position: relative; height: 44px; touch-action: none; cursor: pointer; border-radius: 8px; }
+  #bar::before { content: ''; position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.26); transition: height .15s, top .15s; }
+  #fill { position: absolute; left: 0; top: 19px; height: 6px; border-radius: 3px; background: #fff; width: 0; transition: height .15s, top .15s; }
+  #bar.drag::before, #bar.drag #fill { height: 12px; top: 16px; border-radius: 6px; }
+  #now.bare { padding: 0 8px; } #now.bare .what { display: none; }
+  #now.still { padding-bottom: 12px; }
+
+  #mirror { position: relative; aspect-ratio: 16/9; border-radius: 22px; overflow: hidden; background: rgba(12,8,20,.35); box-shadow: 0 10px 26px rgba(12,8,20,.28); touch-action: pan-x pan-y; cursor: pointer; }
+  #feed { position: absolute; inset: 0; pointer-events: none; }
+  #feed > * { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #screen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #mirror > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--dim); }
+  #mirror.live > span, #mirror.dark > span { display: none; }
+  #veil { position: absolute; inset: 0; display: none; align-items: center; gap: 14px; padding: 16px; background: linear-gradient(135deg, var(--a), var(--c)); }
   #mirror.dark #veil { display: flex; }
   #tube { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #000; }
   #mirror.tube #tube { display: block; }
   #mirror.tube #veil { display: none; }
   #veil img { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex: none; }
-  #veil b { display: block; font-size: 15px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #veil small { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
+  #veil b { font-size: 16px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #veil small { display: block; margin-top: 4px; font-size: 13px; color: var(--dim); }
   body.full #veil { flex-direction: column; justify-content: center; text-align: center; }
-  body.full #mirror { position: fixed; z-index: 6; left: 50%; top: 50%; width: 100vh; height: 100vw; margin: 0; border-radius: 0; aspect-ratio: auto;
-    transform: translate(-50%, -50%) rotate(90deg); background: #2a1838; box-shadow: none; }
-  body.full #mirror img { object-fit: contain; }
+  body.full #mirror { position: fixed; z-index: 6; left: 50%; top: 50%; width: 100vh; height: 100vw; max-width: none; margin: 0; border-radius: 0; aspect-ratio: auto;
+    transform: translate(-50%, -50%) rotate(90deg); background: #35162f; box-shadow: none; }
+  body.full .view { transform: none; } body.full #views { position: static; }
+  body.full #feed > *, body.full #screen { object-fit: contain; }
   @media (orientation: landscape) { body.full #mirror { width: 100vw; height: 100vh; transform: translate(-50%, -50%); } }
-  #pad .hint { position: absolute; color: rgba(255,255,255,.3); transition: color .15s, transform .2s var(--spring); }
-  #pad .hint svg { width: 20px; height: 20px; stroke-width: 2.6; }
-  #pad .hint.up { top: 16px; left: 50%; margin-left: -10px; } #pad .hint.down { bottom: 16px; left: 50%; margin-left: -10px; }
-  #pad .hint.left { left: 16px; top: 50%; margin-top: -10px; } #pad .hint.right { right: 16px; top: 50%; margin-top: -10px; }
-  #pad .hint.fire { color: #fff; }
-  #pad .hint.up.fire { transform: translateY(-4px); } #pad .hint.down.fire { transform: translateY(4px); }
-  #pad .hint.left.fire { transform: translateX(-4px); } #pad .hint.right.fire { transform: translateX(4px); }
-  #dot { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none; opacity: 0;
-    background: radial-gradient(circle, rgba(255,255,255,.38) 0%, rgba(255,255,255,.12) 45%, transparent 70%); transition: opacity .25s; }
-  #pad.touch #dot { opacity: 1; }
-  #ring { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; pointer-events: none;
-    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); transition: transform .3s var(--spring), background .2s; }
-  #ring.fire { transform: scale(.86); background: rgba(255,255,255,.2); }
 
-  /* Buttons under the surface */
-  #keys { --k: 74px; flex: none; display: grid; grid-template-columns: repeat(3, var(--k)); grid-template-rows: var(--k) var(--k); gap: 14px; justify-content: space-evenly; margin-top: 18px; }
-  .key { border-radius: 50%; display: grid; place-items: center; background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,.16);
-    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); transition: transform .22s var(--spring), background .12s; }
+  /* The owner's assistant */
+  body.ask #stage { flex: 0 1 auto; max-height: 46%; } body.ask #zone { min-height: 130px; }
+  #ask { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 8px 12px 12px; border-radius: 26px; background: var(--card); }
+  #ask .top { flex: none; display: flex; align-items: center; gap: 8px; } #ask .top .round { background: none; } #ask .top .round:active { background: var(--glass-hi); }
+  #ask h2 { flex: 1; min-width: 0; padding-left: 4px; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ask .line { flex: none; gap: 8px; } #ask input, .card input { background: rgba(255,255,255,.14); } #ask input { height: 48px; border-radius: 24px; }
+  #askAloud .waves { display: none; } #askAloud[aria-checked="true"] .waves { display: block; } #askAloud[aria-checked="true"] .cross { display: none; }
+  #ask .top #askAloud[aria-checked="true"] { background: var(--cream); color: var(--ink); }
+  #askSend, .talk { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  #askSend svg { width: 22px; height: 22px; stroke-width: 2.6; } #askSend[disabled], .talk[disabled] { opacity: .45; }
+  .talk { background: var(--glass); touch-action: none; transition: transform .2s var(--spring), background .15s; } .talk.down { transform: scale(1.12); background: var(--cream); color: var(--ink); }
+  #askLog { min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; padding: 0 4px; } #askLog::-webkit-scrollbar { display: none; } #askLog:empty { display: none; }
+  #askLog .turn + .turn { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  #askLog .q { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; } #askLog .a { font-size: 16px; line-height: 1.38; margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+  #askLog .bad { font-weight: 600; color: #ffe3b3; }
+  #askLog .hear { height: 44px; margin-top: 6px; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 22px; background: var(--glass-hi); font-size: 15px; font-weight: 600; } #askLog .hear svg { width: 20px; height: 20px; }
+  #askLog .wait { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; } #askLog .wait span { flex: 1; } #askLog .wait button { min-width: 60px; height: 44px; font-weight: 600; }
+  .pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: breathe 1.8s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .3; transform: scale(.7); } }
+  #askOpen.busy .dots { animation: breathe 1.8s ease-in-out infinite; transform-origin: center; } #askOpen.news, #askOpen[aria-expanded="true"] { background: var(--cream); color: var(--ink); }
+
+  #banner { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-radius: 20px; background: var(--cream); color: var(--ink); font-size: 14px; font-weight: 500; touch-action: pan-x pan-y; }
+  #banner button { flex: none; font-weight: 700; min-width: 44px; height: 44px; padding: 0 8px; }
+  #bannerText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+  /* The pad: a round plate that leans the way it is pressed. Short on space it becomes a wide one. */
+  #zone { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; touch-action: none; container-type: size; cursor: pointer; }
+  #pad { --s: min(100cqh, 100cqw, 304px); width: var(--s); height: var(--s); position: relative; border-radius: 999px; overflow: hidden; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.27), rgba(255,255,255,.12));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 20px 44px rgba(12,8,20,.3); transition: transform .3s var(--spring); }
+  @container (max-height: 219px) { #pad { width: min(100%, 360px); } }
+  @container (max-height: 149px) { .arrow.up { top: -5px !important; } .arrow.down { bottom: -5px !important; } #ok { height: 38% !important; font-size: 16px !important; } }
+  #pad[data-lean] { transition-duration: .08s; }
+  #pad[data-lean="up"] { transform: perspective(600px) rotateX(7deg); } #pad[data-lean="down"] { transform: perspective(600px) rotateX(-7deg); }
+  #pad[data-lean="left"] { transform: perspective(600px) rotateY(-7deg); } #pad[data-lean="right"] { transform: perspective(600px) rotateY(7deg); }
+  #pad::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
+  #pad[data-lean]::before { opacity: 1; transition-duration: .04s; }
+  #pad[data-lean="up"]::before { background: radial-gradient(70% 50% at 50% 0%, rgba(255,255,255,.4), transparent); } #pad[data-lean="down"]::before { background: radial-gradient(70% 50% at 50% 100%, rgba(255,255,255,.4), transparent); }
+  #pad[data-lean="left"]::before { background: radial-gradient(50% 70% at 0% 50%, rgba(255,255,255,.4), transparent); } #pad[data-lean="right"]::before { background: radial-gradient(50% 70% at 100% 50%, rgba(255,255,255,.4), transparent); }
+  #dot { position: absolute; left: 0; top: 0; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, rgba(255,255,255,.42) 0%, rgba(255,255,255,.13) 45%, transparent 70%); transition: opacity .25s; }
+  #pad.swipe #dot { opacity: 1; }
+  #pad button { position: absolute; display: grid; place-items: center; }
+  .arrow { width: 48px; height: 48px; border-radius: 50%; }
+  .arrow svg { width: 24px; height: 24px; stroke-width: 2.6; opacity: .85; transition: transform .25s var(--spring); }
+  .arrow.up { top: 3%; left: calc(50% - 24px); } .arrow.down { bottom: 3%; left: calc(50% - 24px); }
+  .arrow.left { left: 3%; top: calc(50% - 24px); } .arrow.right { right: 3%; top: calc(50% - 24px); }
+  .arrow.fire svg { opacity: 1; transition-duration: .05s; }
+  .arrow.up.fire svg { transform: translateY(-6px); } .arrow.down.fire svg { transform: translateY(6px); }
+  .arrow.left.fire svg { transform: translateX(-6px); } .arrow.right.fire svg { transform: translateX(6px); }
+  #ok { --d: max(40cqmin, 40%); height: 42%; aspect-ratio: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; font-size: 19px; font-weight: 600; letter-spacing: .2px;
+    background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.18)); box-shadow: 0 6px 18px rgba(12,8,20,.2), inset 0 1px 0 rgba(255,255,255,.4); transition: transform .3s var(--spring), background .15s, color .15s; }
+  #ok.fire { transform: translate(-50%, -50%) scale(.92); background: rgba(255,255,255,.5); }
+  #ok.long { transform: translate(-50%, -50%) scale(1.08); background: var(--cream); color: var(--ink); }
+
+  /* Buttons */
+  #touch { position: absolute; inset: 0; border-radius: 28px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); display: none; place-items: center; overflow: hidden; touch-action: none; }
+  #touch span { color: var(--dim); font-size: 14px; line-height: 20px; text-align: center; pointer-events: none; transition: opacity .3s; } #touch.used span { opacity: 0; }
+  #touch i { position: absolute; left: 0; top: 0; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity .2s; background: radial-gradient(closest-side, rgba(255,255,255,.34), transparent); }
+  #touch.on i { opacity: 1; } #touch.grab { background: var(--glass-hi); }
+  body.point #touch { display: grid; } body.point #pad { visibility: hidden; }
+  #point { position: absolute; right: 0; top: 0; z-index: 1; } #point[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+  #keys { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+  .spot { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+  .spot span { max-width: 100%; font-size: 12px; font-weight: 500; line-height: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .key { width: var(--key); height: var(--key); border-radius: 50%; display: grid; place-items: center; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); transition: transform .22s var(--spring), background .12s, color .12s; }
+  .key svg { width: 28px; height: 28px; }
   .key.down { transform: scale(.92); background: var(--glass-hi); }
-  .key svg, #vol svg { width: 28px; height: 28px; }
-  #vol { grid-column: 3; grid-row: 1 / span 2; border-radius: 37px; display: flex; flex-direction: column; overflow: hidden; background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,.16); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
-  #vol button { flex: 1; display: grid; place-items: center; transition: background .12s; }
+  .key .pause { display: none; }
+  body.media [data-key="play"] { background: var(--cream); color: var(--ink); }
+  body.playing [data-key="play"] .pause { display: block; } body.playing [data-key="play"] .start { display: none; }
+  #vol { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr; height: 56px; border-radius: 28px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); overflow: hidden; }
+  #vol button { display: grid; place-items: center; transition: background .12s; touch-action: none; }
+  #vol button:focus-visible { outline-offset: -4px; border-radius: 28px; }
   #vol button.down { background: var(--glass-hi); }
-  #vol hr { width: 26px; height: 1px; border: 0; margin: 0 auto; background: var(--edge); }
+  .key { touch-action: none; }
 
   /* Keyboard view */
-  .card { border-radius: 26px; padding: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,.16);
-    -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-  .card + .card { margin-top: 14px; }
-  .card h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
-  .card p { margin: 0 0 14px; font-size: 14px; color: var(--dim); }
+  #typeView { gap: 14px; }
+  .card { border-radius: 26px; padding: 18px; background: var(--card); }
+  .card h2 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 12px; }
+  .card p { font-size: 14px; color: var(--dim); margin-top: 12px; }
   .line { display: flex; gap: 10px; }
-  input { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border-radius: 16px; border: 0; outline: none; font: inherit; font-size: 17px;
-    color: var(--label); background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px var(--edge); -webkit-user-select: text; user-select: text; touch-action: manipulation; }
-  input::placeholder { color: var(--faint); }
-  input:focus { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
-  .go { height: 50px; padding: 0 20px; border-radius: 16px; font-weight: 600; background: rgba(255,255,255,.92); color: #3a1d4f; transition: transform .2s var(--spring); flex: none; }
-  .go:active { transform: scale(.94); }
-  .soft { height: 46px; flex: 1; border-radius: 15px; font-weight: 600; font-size: 15px; background: rgba(255,255,255,.12); transition: transform .2s var(--spring), background .12s; }
-  .soft.down { transform: scale(.95); background: var(--glass-hi); }
+  input { flex: 1; min-width: 0; height: 52px; padding: 0 16px; border-radius: 17px; border: 0; outline: none; font: inherit; font-size: 17px;
+    color: var(--label); background: rgba(12,8,20,.28); -webkit-user-select: text; user-select: text; touch-action: pan-x pan-y; }
+  input:focus, input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }
+  input::placeholder { color: rgba(255,255,255,.7); }
+  .go { height: 52px; padding: 0 20px; border-radius: 17px; font-weight: 600; background: var(--cream); color: var(--ink); transition: transform .2s var(--spring); flex: none; }
+  .go:active { transform: scale(.95); }
+  .soft { height: 48px; flex: 1; border-radius: 16px; font-weight: 600; font-size: 15px; background: var(--glass); transition: transform .2s var(--spring), background .12s; }
+  .soft.down, .soft:active { transform: scale(.96); background: var(--glass-hi); }
   .line.small { margin-top: 10px; }
+  #steer { gap: 7px; } #steer .soft { display: grid; place-items: center; min-width: 0; height: 44px; touch-action: none; } #steer svg { width: 22px; height: 22px; }
+  #typeView { gap: 12px; } #typeView #mirror { flex: none; } #typeView #typeCard { padding: 12px; }
+  #mirror u { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none; animation: ring .45s ease-out forwards; }
+  @keyframes ring { from { transform: scale(.3); } to { transform: scale(1.2); opacity: 0; } }
 
   /* Apps view */
   #appsView { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
   #appsView::-webkit-scrollbar { display: none; }
-  #appsView h3 { margin: 4px 4px 10px; font-size: 13px; font-weight: 600; color: var(--dim); }
-  #appsView h3:not(:first-child) { margin-top: 22px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .app { border-radius: 18px; overflow: hidden; aspect-ratio: 16/9; position: relative; background: var(--glass); box-shadow: 0 8px 20px rgba(20,6,40,.22);
-    transition: transform .22s var(--spring); }
+  #appsView h3 { margin: 4px 4px 10px; font-size: 14px; font-weight: 600; color: var(--dim); }
+  .grid + h3 { margin-top: 24px !important; }
+  #appsBody > p { margin: 14px 4px 0; font-size: 13px; color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; flex: none; }
+  .app { border-radius: 20px; overflow: hidden; aspect-ratio: 16/9; position: relative; background: var(--glass); box-shadow: 0 6px 16px rgba(12,8,20,.2); transition: transform .22s var(--spring); }
   .app:active { transform: scale(.95); }
   .app img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .app span { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: 14px; font-weight: 600; text-align: center; }
+  .app span { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: 15px; font-weight: 600; text-align: center; }
   .app img + span { display: none; }
+  #more { flex: none; }
   .pad-bottom { height: 8px; flex: none; }
-  .get { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); margin-bottom: 10px; text-align: left; }
-  .get div { flex: 1; min-width: 0; }
-  .get b { display: block; font-size: 16px; font-weight: 600; }
-  .get small { display: block; font-size: 13px; color: var(--dim); margin-top: 2px; }
-  .get small.bad { color: #ffb4a8; }
-  .get button { flex: none; min-width: 74px; height: 34px; padding: 0 16px; border-radius: 17px; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.2); transition: transform .2s var(--spring); }
-  .get button:active { transform: scale(.92); }
-  .get button[disabled] { background: none; color: var(--dim); font-weight: 600; }
+  /* Apps: what is on the TV, and what could be */
+  .seek1 { position: sticky; top: 0; z-index: 2; display: flex; margin-bottom: 14px; }
+  .seek1 input { flex: 1; min-width: 0; height: 48px; border: 0; border-radius: 24px; padding: 0 20px; font: inherit; font-size: 17px; color: inherit; background: rgba(60,52,76,.92); outline: none; -webkit-appearance: none; }
+  .seek1 input::placeholder { color: var(--dim); }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 22px; background: rgba(12,8,20,.26); margin-bottom: 18px; }
+  .pick button { height: 38px; border-radius: 19px; font-size: 15px; font-weight: 600; color: var(--dim); }
+  .pick button[aria-pressed=true] { background: var(--glass-hi); color: #fff; }
+  .shelf { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; margin: 0 -20px 24px; padding: 0 20px; scrollbar-width: none; touch-action: pan-x pan-y; }
+  .shelf::-webkit-scrollbar { display: none; }
+  .shelf.all { flex-wrap: wrap; overflow: visible; row-gap: 18px; }
+  .want { flex: none; width: 76px; text-align: center; transition: transform .2s var(--spring); }
+  .want:active { transform: scale(.94); }
+  .want span { display: block; margin-top: 7px; font-size: 12.5px; line-height: 1.25; font-weight: 500; max-height: 2.5em; overflow: hidden; overflow-wrap: anywhere; }
+  .pic { flex: none; position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 20px; overflow: hidden; background: var(--glass-hi); font-size: 28px; font-weight: 700; }
+  .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pic i { position: absolute; inset: 0; background: rgba(12,8,20,.62); display: grid; place-items: center; font: 700 15px/1 inherit; font-style: normal; font-size: 15px; }
+  #shade { position: fixed; inset: 0; z-index: 5; background: rgba(8,5,14,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #card { color: #fff; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0 auto; max-width: 520px; padding: 24px 24px calc(env(safe-area-inset-bottom) + 24px); border-radius: 32px 32px 0 0; background: #2f2939; transform: translateY(105%); visibility: hidden; transition: transform .34s var(--spring), visibility 0s .34s; }
+  body.card #shade { opacity: 1; pointer-events: auto; }
+  body.card #card { transform: none; visibility: visible; transition: transform .34s var(--spring); }
+  #card .who { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; text-align: left; }
+  #card .who b { display: block; font-size: 21px; font-weight: 700; }
+  #card .who small { display: block; margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--dim); }
+  #card .who small.bad { color: #ffd9c9; }
+  #card .go { color: #fff; position: relative; overflow: hidden; display: block; width: 100%; height: 54px; border-radius: 27px; margin-top: 10px; font-size: 17px; font-weight: 700; background: var(--glass-hi); }
+  #card .go.first { background: #fff6ef; color: #2b2233; }
+  #card .go[disabled] { background: var(--glass); color: #fff; }
+  #card .go em { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,.2); transition: width .4s; }
+  @media (prefers-reduced-motion: reduce) { #card, #shade { transition: none !important; } }
 
   /* Tab bar */
-  nav { flex: none; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 58px; margin-top: 16px; padding: 5px; border-radius: 29px;
-    background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--edge), 0 10px 30px rgba(20,6,40,.25); -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5); }
-  nav i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3); border-radius: 24px; background: rgba(255,255,255,.2);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.25); transition: transform .38s var(--spring); }
-  nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--dim); transition: color .2s; }
+  nav { flex: none; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 60px; padding: 5px; border-radius: 30px; background: rgba(12,8,20,.26); }
+  nav i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 25px; background: rgba(255,255,255,.2); transition: transform .36s cubic-bezier(.3,1.2,.4,1); }
+  nav button[data-view] { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--dim); border-radius: 25px; transition: color .2s; }
   nav button.on { color: #fff; }
-  nav svg { width: 22px; height: 22px; }
+  nav svg { width: 23px; height: 23px; }
+
+  /* More */
+  #moreView { overflow-y: auto; touch-action: pan-y; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; } #moreView::-webkit-scrollbar { display: none; }
+  #moreView h3 { margin: 22px 4px 10px; font-size: 14px; font-weight: 600; color: var(--dim); } #moreView h3:first-child { margin-top: 4px; }
+  .list { flex: none; border-radius: 24px; background: var(--card); overflow: hidden; }
+  .list > button { width: 100%; min-height: 66px; padding: 10px 14px 10px 16px; display: flex; align-items: center; gap: 14px; text-align: left; transition: background .15s; }
+  .list > button + button, .list > div + button { box-shadow: inset 0 1px var(--line); } .list > button:active { background: var(--glass); }
+  .list span { flex: 1; min-width: 0; } .list b { display: block; font-size: 17px; font-weight: 600; } .list small { display: block; font-size: 13.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list > button > svg { flex: none; } .chev { width: 18px; height: 18px; stroke-width: 2.6; opacity: .6; transition: transform .2s; } .open > .chev { transform: rotate(90deg); }
+  .chips { flex: none; }
+  /* Keyboard */
+  #typeView > p { line-height: 1.5; }
+  #offer { display: flex; flex-direction: column; gap: 10px; animation: rise .3s cubic-bezier(.2,1,.3,1); } @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+  #link { display: flex; align-items: center; gap: 14px; } #link .meta { min-width: 0; } #link b { display: block; font-size: 17px; font-weight: 600; } #link small { display: block; font-size: 13.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #linkArt { flex: none; width: 112px; aspect-ratio: 16/9; border-radius: 12px; background: var(--glass); display: grid; place-items: center; overflow: hidden; } #linkArt img { width: 100%; height: 100%; object-fit: cover; } #linkArt img:not(.hidden) + svg { display: none; }
+  #linkGo { height: 56px; width: 100%; border-radius: 28px; font-size: 17px; }
+  .find { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 18px; border-radius: 27px; background: var(--glass); font-size: 16px; font-weight: 600; text-align: left; } .find:active { background: var(--glass-hi); } .find svg { flex: none; width: 21px; height: 21px; } .find span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #typeNow { position: absolute; left: 25%; bottom: calc(100% + 10px); z-index: 2; height: 46px; padding: 0 18px; margin-left: calc(12.5% - 26px); border-radius: 23px 23px 23px 8px; background: var(--cream); color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 22px rgba(12,8,20,.3); animation: pop .4s var(--spring); } @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .field { gap: 8px; } .field button { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; } #erase:active { background: var(--glass); } #typeHint { margin: 0 8px; font-size: 14px; color: var(--dim); text-align: center; }
+  .chips { display: flex; gap: 8px; }
+  .chips button { flex: 1; height: 48px; border-radius: 24px; font-weight: 600; font-size: 16px; background: var(--glass); transition: transform .2s var(--spring), background .15s; }
+  .chips button.on { background: var(--cream); color: var(--ink); }
+  .chips button:active { transform: scale(.94); }
+  #steps { font-size: 14px; line-height: 1.45; padding: 0 16px 14px; }
+  #steps p { color: var(--dim); } #steps .line { margin: 12px 0; } #steps .line > * { flex: 1; height: 48px; padding: 0 8px; font-size: 15px; border-radius: 24px; }
+  #steps ol { padding-left: 20px; margin: 8px 0 0; } #steps li { margin-bottom: 6px; }
+  #moreView code { display: block; margin-top: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(12,8,20,.35); color: #fff; font: 12.5px ui-monospace, Menlo, monospace; word-break: break-all; -webkit-user-select: all; user-select: all; }
+  #assist { padding: 2px 14px 8px; }
+  #assist p { margin: 0 4px 10px; font-size: 14px; color: var(--dim); line-height: 1.45; }
+  #assist .line { margin-bottom: 8px; } #assist .line .soft { height: 52px; } #assist .go { flex: 1; } #assist code { margin: 0 0 8px; }
 
   /* Pairing */
-  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; touch-action: manipulation; }
-  #pair .mark { width: 84px; height: 84px; border-radius: 24px; display: grid; place-items: center; background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); margin-bottom: 22px; }
-  #pair .mark svg { width: 40px; height: 40px; stroke-width: 1.8; }
+  #pair { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 20px 24vh; text-align: center; touch-action: pan-x pan-y; }
+  #pair .mark { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); margin-bottom: 22px; }
+  #pair .mark svg { width: 38px; height: 38px; stroke-width: 1.8; }
   #pair h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.6px; }
   #pair p { margin: 10px 0 28px; max-width: 300px; color: var(--dim); }
-  #boxes { position: relative; display: flex; gap: 9px; }
-  #boxes b { width: 44px; height: 58px; border-radius: 14px; display: grid; place-items: center; font-size: 28px; font-weight: 600; background: rgba(0,0,0,.18);
-    box-shadow: inset 0 0 0 1px var(--edge); transition: box-shadow .15s, transform .2s var(--spring); }
-  #boxes b.now { box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); transform: scale(1.05); }
+  #boxes { position: relative; display: flex; gap: 8px; }
+  #boxes b { width: 42px; height: 56px; border-radius: 14px; display: grid; place-items: center; font-size: 28px; font-weight: 600; background: rgba(12,8,20,.28); transition: box-shadow .15s, transform .2s var(--spring); }
+  #boxes b.now { box-shadow: inset 0 0 0 2px #fff; transform: scale(1.05); }
   #boxes.wrong { animation: shake .4s; }
   @keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
   #code { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; padding: 0; }
 
-  #note { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translate(-50%, -80px); max-width: 88vw; z-index: 5;
-    background: rgba(40,22,58,.86); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--edge), 0 12px 30px rgba(0,0,0,.25);
-    border-radius: 22px; padding: 12px 18px; font-size: 14px; font-weight: 500; text-align: center; transition: transform .45s var(--spring); pointer-events: none; }
+  #note { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translate(-50%, -160px); width: max-content; max-width: min(88vw, 390px); z-index: 7;
+    background: var(--cream); color: var(--ink); box-shadow: 0 10px 28px rgba(12,8,20,.35); border-radius: 22px; padding: 12px 18px; font-size: 15px; font-weight: 500; text-align: center; transition: transform .4s var(--spring); pointer-events: none; }
   #note.show { transform: translate(-50%, 0); }
-  #tick { position: absolute; opacity: 0; pointer-events: none; }
-  @media (max-height: 620px) { #keys { --k: 60px; gap: 10px; } nav { margin-top: 10px; } }
+  input.feel { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0; border-radius: 0; opacity: 0; z-index: 1; touch-action: inherit; cursor: pointer; } #zone > input.feel { z-index: 0; }
+  #tickLabel { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+
+  /* Less height: smaller buttons, and the pad keeps the room */
+  @media (max-height: 700px) and (orientation: portrait) {
+    :root { --gap: 12px; --key: 58px; } .spot { gap: 3px; } #vol { height: 50px; } nav { height: 54px; }
+    body.mirror #now { display: none; }
+  }
+  @media (max-height: 580px) and (orientation: portrait) {
+    :root { --gap: 9px; --key: 50px; } .spot { gap: 2px; } .spot span { font-size: 11px; line-height: 13px; } #vol { height: 46px; } nav { height: 50px; border-radius: 25px; padding: 3px; } nav i { top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4); }
+    body.ask #vol { display: none; } body.ask #zone { min-height: 104px; } #quick { display: none; }
+    #now .what { padding-bottom: 8px; } #track { display: none; }
+  }
+  @media (max-height: 500px) and (orientation: portrait) { body.ask #keys { display: none; } }
+  @media (max-width: 350px) { #app { padding-left: 16px; padding-right: 16px; } #boxes { gap: 6px; } #boxes b { width: 38px; } }
+  /* On its side: the pad under one thumb, the buttons under the other */
+  @media (max-height: 500px) and (orientation: landscape) {
+    :root { --gap: 10px; --key: 54px; } body.ask #stage { max-height: 100%; } body.ask #vol { display: none; } .spot { gap: 2px; }
+    #app { max-width: 860px; display: grid; grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr) 250px; padding: 8px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) * .5 + 8px) max(20px, env(safe-area-inset-left)); }
+    #views { grid-column: 1 / 3; grid-row: 2; }
+    nav { grid-column: 2; grid-row: 1; height: 44px; border-radius: 22px; padding: 0; } nav i { top: 0; bottom: 0; left: 0; width: calc(100% / 4); border-radius: 22px; } nav button[data-view] { font-size: 0; gap: 0; } #typeNow { bottom: auto; top: calc(100% + 10px); }
+    #remoteView { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+    #banner { grid-column: 1 / 3; } #zone { grid-column: 1; grid-row: 2 / 5; } #stage { grid-column: 2; grid-row: 2; align-self: center; max-height: 100%; } #keys { grid-column: 2; grid-row: 3; } #vol { grid-column: 2; grid-row: 4; height: 48px; }
+    #quick { margin: 0; padding: 0; } body.mirror #now { display: none; }
+    body.mirror #stage { height: 100%; align-items: center; } body:not(.full) #mirror { height: 100%; max-width: 100%; }
+    #typeView { flex-direction: row; align-items: flex-start; } .card { flex: 1; min-width: 0; }
+    #pair { padding-bottom: 28px; } #pair .mark { display: none; }
+  }
+  @media (max-height: 350px) and (orientation: landscape) { .spot span { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: .01s !important; animation: none !important; } #pad[data-lean] { transform: none; } }
 </style>
+<script src="/screen.js"></script>
 </head>
 <body>
 <section id="pair" class="hidden">
@@ -231,93 +341,125 @@
 
 <div id="app" class="hidden">
   <header>
-    <button class="power" data-key="screensaver" aria-label="Screensaver"><svg viewBox="0 0 24 24"><path d="M20 14.2A8 8 0 1 1 9.8 4a6.4 6.4 0 0 0 10.2 10.2z"/></svg></button>
-    <button id="title"><i></i><span id="name">TV</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button class="power" data-key="power" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/></svg></button>
+    <button class="round" id="power" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/></svg></button>
+    <div id="title"><i></i><span id="name">TV</span></div>
+    <button class="round" id="eye" aria-pressed="false" aria-label="Show the TV's screen"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.5"/><path d="M8 20.5h8"/></svg></button>
   </header>
 
   <div id="views">
     <section class="view on" id="remoteView">
       <div id="banner" class="hidden"><span id="bannerText"></span><button id="bannerGo" class="hidden"></button><button id="bannerClose">Done</button></div>
-      <div id="now" class="hidden"><img id="art" alt=""><div class="meta"><b id="npTitle"></b><small id="npSub"></small><div id="bar"><i id="fill"></i></div></div><span id="npTime"></span></div>
-      <div id="mirror" class="hidden"><img id="screen" alt="The TV's screen"><span>Getting the picture</span><div id="veil"><img id="veilArt" alt=""><div><b id="veilTitle"></b><small>This TV keeps the video itself out of pictures of its screen. Menus and apps show live.</small></div></div><iframe id="tube" title="The video on the TV" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-      <div id="pad" aria-label="Swipe to move, tap to select">
-        <button id="eye" aria-label="Show the TV's screen"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.5"/><path d="M8 20.5h8"/></svg></button>
-        <div id="dot"></div><div id="ring"></div>
-        <div class="hint up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></div>
-        <div class="hint down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
-        <div class="hint left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></div>
-        <div class="hint right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div id="stage">
+        <div id="ask" class="hidden" role="group" aria-label="Assistant">
+          <div class="top"><h2 id="askName">Assistant</h2><button class="round" id="askAloud" role="switch" aria-checked="false" aria-label="Read replies aloud"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4z"/><path class="waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button><button class="round" id="askClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+          <div class="line"><input id="askText" maxlength="500" placeholder="Ask anything" aria-label="Your question" autocomplete="off" enterkeyhint="send"><button class="talk hidden" id="askTalk" aria-label="Hold to talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button class="go" id="askSend" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+          <div id="askLog" aria-live="polite"></div>
+        </div>
+        <div id="mirror" class="hidden"><img id="screen" alt="The TV's screen" class="hidden"><div id="feed"></div><span>Getting the picture</span><div id="veil"><img id="veilArt" alt=""><div><b id="veilTitle"></b><small>This TV keeps the video itself out of pictures of its screen. Menus and apps show live.</small></div></div><iframe id="tube" title="The video on the TV" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+        <div id="now" class="hidden">
+          <div class="what"><img id="art" alt=""><div class="meta"><b id="npTitle"></b><small id="npSub"></small></div></div>
+          <div id="track">
+            <button id="skipBack" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M4.6 8.2A8.6 8.6 0 1 1 3.4 12.6"/><path d="M4.2 3.6v4.8H9"/><text x="12" y="15.6">10</text></svg></button>
+            <time id="npAt"></time>
+            <div id="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0"><i id="fill"></i></div>
+            <time id="npLeft"></time>
+            <button id="skipOn" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M19.4 8.2a8.6 8.6 0 1 0 1.2 4.4"/><path d="M19.8 3.6v4.8H15"/><text x="12" y="15.6">10</text></svg></button>
+          </div>
+        </div>
+        <div id="quick" class="hidden" role="group" aria-label="Start an app"></div>
+      </div>
+      <div id="zone">
+        <div id="pad" role="group" aria-label="Direction pad. Tap an edge to move, hold it to keep moving, or swipe">
+          <div id="dot"></div>
+          <button class="arrow up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+          <button class="arrow left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button id="ok">OK</button>
+          <button class="arrow right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="arrow down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+        <div id="touch" role="group" aria-label="Touch pad. Move one finger to point, tap to click, move two fingers to scroll"><i></i><span>Move to point, tap to click<br>Two fingers scroll</span></div>
+        <button class="round" id="point" aria-pressed="false" aria-label="Touch pad"><svg viewBox="0 0 24 24"><path d="M6 3.8v14.4l3.9-3.7 2.5 5.7 2.7-1.2-2.5-5.6h5.3z"/></svg></button>
       </div>
       <div id="keys">
-        <button class="key" data-key="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
-        <button class="key" data-key="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.5 9.8V19a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9.8"/></svg></button>
-        <div id="vol">
-          <button data-key="volup" data-repeat aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-          <hr>
-          <button data-key="voldown" data-repeat aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        </div>
-        <button class="key" data-key="play" aria-label="Play or pause"><svg class="solid" viewBox="0 0 24 24"><path d="M3.5 6.2v11.6a1 1 0 0 0 1.5.86l8.2-5.8a1 1 0 0 0 0-1.72L5 5.34a1 1 0 0 0-1.5.86z"/><rect x="15" y="5.2" width="2.6" height="13.6" rx="1.1"/><rect x="19.2" y="5.2" width="2.6" height="13.6" rx="1.1"/></svg></button>
-        <button class="key" data-key="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+        <div class="spot"><button class="key" data-key="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5"/><path d="M4.5 10H15a5 5 0 0 1 0 10h-3"/></svg></button><span aria-hidden="true">Back</span></div>
+        <div class="spot"><button class="key" data-key="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.5 9.8V19a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9.8"/></svg></button><span aria-hidden="true">Home</span></div>
+        <div class="spot"><button class="key" data-key="play" aria-label="Play or pause"><svg class="solid start" viewBox="0 0 24 24"><path d="M7 5.2v13.6a1.2 1.2 0 0 0 1.83 1.02l11-6.8a1.2 1.2 0 0 0 0-2.04l-11-6.8A1.2 1.2 0 0 0 7 5.2z"/></svg><svg class="solid pause" viewBox="0 0 24 24"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.5"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.5"/></svg></button><span aria-hidden="true" id="playLabel">Play</span></div>
+        <div class="spot"><button class="key" id="askOpen" aria-label="Assistant" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 8.5 3 8.5 7s-3.5 7-8.5 7c-.9 0-1.8-.1-2.6-.3L5 20l.8-3.5C4.3 15.2 3.5 13.2 3.5 11c0-4 3.5-7 8.5-7z"/><path class="dots" d="M8.3 11h.01M12 11h.01M15.7 11h.01"/></svg></button><span aria-hidden="true" id="askLabel">Assistant</span></div>
+      </div>
+      <div id="vol" role="group" aria-label="Volume">
+        <button data-key="voldown" data-hold aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button data-key="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+        <button data-key="volup" data-hold aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
     </section>
 
     <section class="view" id="typeView">
-      <div class="card">
-        <h2>Keyboard</h2>
-        <p>What you type here appears on the TV as you type.</p>
-        <div class="line"><input id="text" placeholder="Type on the TV" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
-        <div class="line small">
-          <button class="soft" data-key="delete" data-repeat>Delete</button>
-          <button class="soft" id="clear">Clear box</button>
-          <button class="soft" data-key="enter">Enter</button>
+      <div class="card" id="typeCard">
+        <div class="line field"><input id="text" placeholder="Type or paste" enterkeyhint="go" aria-label="Type on the TV" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+          <button id="erase" aria-label="Delete, hold to keep deleting"><svg viewBox="0 0 24 24"><path d="M9 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9L3 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></svg></button>
+          <button class="go" id="enter" aria-label="Enter"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+        <div class="line small" id="steer">
+          <button class="soft" data-key="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5"/><path d="M4.5 10H15a5 5 0 0 1 0 10h-3"/></svg></button>
+          <button class="soft" data-key="left" data-hold aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button class="soft" data-key="up" data-hold aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+          <button class="soft" data-key="down" data-hold aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button class="soft" data-key="right" data-hold aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="soft" data-key="ok" aria-label="OK">OK</button>
         </div>
       </div>
-      <div class="card">
-        <h2>Send a link</h2>
-        <p>Paste a link and it opens on the TV. YouTube links open in the TV's player.</p>
-        <div class="line">
-          <input id="url" placeholder="Paste a link" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" enterkeyhint="go">
-          <button class="go" id="urlGo">Open</button>
-        </div>
+      <div id="offer" class="hidden">
+        <div id="link" class="hidden"><div id="linkArt"><img id="linkImg" alt=""><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.6.3l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4"/><path d="M14 10a4.5 4.5 0 0 0-6.6-.3l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4"/></svg></div><div class="meta"><b id="linkKind"></b><small id="linkText"></small></div></div>
+        <button class="go" id="linkGo"></button>
+        <button class="find" id="findWeb"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span></span></button>
       </div>
+      <p id="typeHint">Tap a text box in the picture and type.<br>Or paste a link here to open it on the TV.</p>
     </section>
 
     <section class="view" id="appsView"></section>
-  </div>
 
-  <nav>
-    <i id="thumb"></i>
-    <button class="on" data-view="remoteView"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="8" r="2.2"/></svg>Remote</button>
-    <button data-view="typeView"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg>Keyboard</button>
-    <button data-view="appsView"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>Apps</button>
-  </nav>
-</div>
-
-<div id="shade"></div>
-<div id="sheet">
-  <div class="grab"></div>
-  <h2 id="sleepTitle">Sleep timer</h2>
-  <div class="chips" id="sleep"><button data-min="0" class="on">Off</button><button data-min="15">15</button><button data-min="30">30</button><button data-min="60">60</button><button data-min="90">90</button></div>
-  <h2>Send to the TV</h2>
-  <button class="rowbtn" id="pick"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span><b id="pickTitle">Photo or video</b><small id="pickSub">Shows it full screen on the TV</small></span></button>
-  <input type="file" id="file" accept="image/*,video/*" class="hidden">
-  <button class="rowbtn" id="share"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6"/></svg><span><b>Share from iPhone</b><small>Send a link to the TV from any app</small></span></button>
-  <div id="steps" class="hidden"></div>
-  <h2>Voice</h2>
-  <button class="rowbtn" id="assistRow"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span><b>Your assistant</b><small id="assistSub">Not connected</small></span></button>
+    <section class="view" id="moreView">
+      <h3>Show on the TV</h3>
+      <div class="list">
+        <button id="pick"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span><b id="pickTitle">Photo or video</b><small id="pickSub">Pick one from this phone</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button id="dream"><svg viewBox="0 0 24 24"><path d="M20 14.2A8 8 0 1 1 9.8 4a6.4 6.4 0 0 0 10.2 10.2z"/></svg><span><b>Screensaver</b><small>Start it now</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <input type="file" id="file" accept="image/*,video/*" class="hidden">
+      <h3 id="sleepTitle">Turn the TV off after</h3>
+  <div class="chips" id="sleep"><button data-min="0" class="on">Off</button><button data-min="15" aria-label="15 minutes">15m</button><button data-min="30" aria-label="30 minutes">30m</button><button data-min="60" aria-label="60 minutes">1h</button><button data-min="90" aria-label="90 minutes">1½h</button></div>
+      <h3>Set up once</h3>
+      <div class="list">
+        <button id="share"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6"/></svg><span><b>Send links from any app</b><small>With the Share button of your phone</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <div id="steps" class="hidden"></div>
+        <button id="assistRow"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span><b>Your assistant</b><small id="assistSub">Not connected</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <div id="assist" class="hidden">
-    <p>The TV's mic button sends what it hears to an assistant you run. Give its address and the key it expects.</p>
+    <p>The TV's microphone button and this remote send what you ask to an assistant you run. Give its address and the key it expects.</p>
     <div class="line"><input id="assistUrl" placeholder="http://address:port" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
     <div class="line"><input id="assistToken" type="password" placeholder="Key the assistant expects" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div>
+    <div class="line"><input id="assistName" maxlength="24" placeholder="What you call it (optional)" aria-label="What you call it" autocorrect="off" autocomplete="off" spellcheck="false"></div>
     <div class="line"><button class="soft" id="assistOff">Disconnect</button><button class="go" id="assistSave">Save</button></div>
     <p id="assistKeyNote">For the assistant to open apps and press buttons on this TV, it needs a key from the TV.</p>
     <code id="assistKey" class="hidden"></code>
     <div class="line"><button class="soft" id="assistNew">Make a key for the assistant</button></div>
   </div>
+      </div>
+      <div class="pad-bottom"></div>
+    </section>
+  </div>
+
+  <nav>
+    <i id="thumb"></i>
+    <button id="typeNow" class="hidden">The TV wants text</button>
+    <button class="on" data-view="remoteView" aria-label="Remote"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="8" r="2.2"/></svg>Remote</button>
+    <button data-view="typeView" aria-label="Keyboard"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg>Keyboard</button>
+    <button data-view="appsView" aria-label="Apps"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>Apps</button>
+    <button data-view="moreView" aria-label="More"><svg class="solid" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>More</button>
+  </nav>
 </div>
-<div id="note"></div>
-<label id="tickLabel"><input type="checkbox" switch id="tick" tabindex="-1" aria-hidden="true"></label>
+
+<div id="note" role="status"></div>
+<div id="shade"></div>
+<div id="card" role="dialog" aria-modal="true" aria-label="App"></div>
+<label id="tickLabel" aria-hidden="true"><input type="checkbox" switch id="tick" tabindex="-1"></label>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -326,135 +468,399 @@
     var n = $('note'); n.textContent = text; n.classList.add('show');
     clearTimeout(noteTimer); noteTimer = setTimeout(function () { n.classList.remove('show'); }, 3000);
   }
+  // The square on the TV carries the code after the #, which never leaves the phone. It is wiped from the address at once.
+  var scanned = (location.hash.match(/^#c=(\d{6})$/) || [])[1] || '';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   function show(pairing) {
     $('pair').classList.toggle('hidden', !pairing); $('app').classList.toggle('hidden', pairing);
-    if (pairing) setTimeout(function () { $('code').focus(); }, 50);
+    if (pairing && scanned) { var c = scanned; scanned = ''; $('code').value = c; sendCode(); return; }
+    if (pairing) { moreShown(false); setTimeout(function () { $('code').focus(); }, 50); }
   }
+  function onRemote() { return $('remoteView').classList.contains('on') && !$('app').classList.contains('hidden'); }
+
+  // A remote never zooms: two fingers scroll the TV, quick taps are presses. An iPhone needs telling in each of these ways.
+  ['gesturestart', 'gesturechange', 'dblclick'].forEach(function (k) { document.addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 
   // A small tap in the hand: Android vibrates, an iPhone ticks when a switch flips.
-  function tap() {
-    if (navigator.vibrate) navigator.vibrate(6); else { try { $('tickLabel').click(); } catch (e) {} }
+  function onTyping() { return $('typeView').classList.contains('on') && !$('app').classList.contains('hidden'); }
+  function tap(ms) {
+    if (navigator.vibrate) navigator.vibrate(ms || 8); else { try { $('tickLabel').click(); } catch (e) {} }
   }
 
-  function call(path, body) {
-    return fetch(path, body === undefined ? { credentials: 'same-origin' } : {
+  // Since iOS 26.5 an iPhone ticks only when a finger really flips a switch. So each button there carries one, clear and
+  // out of the way of everything: the finger flips it, and the press goes on to the button below.
+  if (!navigator.vibrate && 'switch' in HTMLInputElement.prototype) (function () {
+    function give(b) {
+      if (b.lastElementChild && b.querySelector(':scope > .feel')) return;
+      if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+      var s = document.createElement('input'); s.type = 'checkbox'; s.setAttribute('switch', ''); s.className = 'feel'; s.tabIndex = -1; s.setAttribute('aria-hidden', 'true');
+      b.insertBefore(s, b.firstChild);
+    }
+    // Not where a finger scrolls: a switch would hold on to it.
+    function may(b) { if (!b.closest('#appsView, #quick, #moreView')) give(b); }
+    function look(e) { if (e.matches && e.matches('button, #zone, #touch, #mirror')) may(e); if (e.querySelectorAll) e.querySelectorAll('button, #zone, #touch, #mirror').forEach(may); }
+    look(document.body);
+    new MutationObserver(function (all) { all.forEach(function (m) { if (m.removedNodes.length) { var b = m.target.closest && m.target.closest('button'); if (b) may(b); } m.addedNodes.forEach(look); }); }).observe(document.body, { childList: true, subtree: true });
+  })();
+
+  function call(path, body, more) {
+    var o = body === undefined ? { credentials: 'same-origin' } : {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Tvf': '1' }, body: JSON.stringify(body)
-    }).then(function (r) {
+    };
+    for (var k in more) o[k] = more[k];
+    return fetch(path, o).then(function (r) {
       $('title').classList.remove('off');
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 && j.error === 'pair') { show(true); throw new Error(''); }
         if (!r.ok) throw new Error(j.error || 'The TV did not answer');
         return j;
       });
-    }, function () { $('title').classList.add('off'); throw new Error('Cannot reach the TV'); });
+    }, function () { $('title').classList.add('off'); var e = new Error('Cannot reach the TV'); e.lost = true; throw e; });
   }
   function fail(e) { if (e.message) note(e.message); }
 
-  // One request at a time, in order, so a fast thumb never overtakes itself.
-  var queue = Promise.resolve();
-  function send(path, body) { queue = queue.then(function () { return call(path, body); }).catch(fail); return queue; }
-  function press(key) { tap(); send('/api/key', { key: key }); }
+  // Presses travel in one numbered lane. Every request carries all presses the TV has not confirmed yet, so several can be
+  // on the way at once: a late, lost or doubled request changes nothing, and the TV still presses each once and in order.
+  // On a slow link presses share a request instead of queueing for one each, and what is over a second old is dropped.
+  var LATE = 1000, lane = '', number = 0, waiting = [], reached = 0, flying = 0, more = false, lastPut = -1e9, lastSent = -1e9, trip = 0, retry, soon;
+  function newLane() { var a = new Uint32Array(3); crypto.getRandomValues(a); lane = Array.prototype.map.call(a, function (x) { return x.toString(36); }).join(''); }
+  newLane();
+  // A browser keeps six connections to one place, and the TV's screen needs some of them.
+  function places() { return mirrorOn ? 3 : 4; }
+  function put(ev) {
+    var now = performance.now();
+    if (!waiting.length && now - lastPut > 30000) newLane();
+    lastPut = now; ev.n = ++number; ev.t = Math.round(now); waiting.push(ev);
+    // On a slow link the places on the way are spread over one round trip, so a place is always about to be free.
+    var early = lastSent + Math.min(140, trip / places()) - now;
+    clearTimeout(soon); if (early > 4 && ev.a !== 'up') soon = setTimeout(flush, early); else flush();
+    return ev.n;
+  }
+  function flush(alive) {
+    alive = alive === true;
+    var now = performance.now(), size = 0, count = 0;
+    waiting = waiting.filter(function (e) { return now - e.t < (e.keep ? 10000 : LATE); });
+    while (count < waiting.length && size < 5000) { var e = waiting[count++]; size += 60 + (e.text ? e.text.length * 3 : 0); }
+    var batch = waiting.slice(0, count), last = count ? batch[count - 1].n : 0;
+    if (last <= reached && !alive) { more = waiting.length > count; return; }
+    if (flying >= (alive ? 2 : places())) { more = more || !alive; return; }
+    more = waiting.length > count; reached = Math.max(reached, last); flying++; if (!alive) lastSent = now;
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 4000);
+    call('/api/key', { lane: lane, t: Math.round(now), hold: held ? held.n : 0, ev: batch }, { signal: stop.signal, keepalive: document.hidden }).then(function () { return true; }, function (e) {
+      // Lost on the way: send again what is still wanted. An answer from the TV, even a no, means the presses got there.
+      if (!e.lost) { fail(e); return true; }
+      reached = 0; clearTimeout(retry); retry = setTimeout(function () { var had = waiting.length; flush(); if (had && !waiting.length) fail(e); }, 120);
+      return false;
+    }).then(function (there) {
+      clearTimeout(timer); flying--;
+      if (there) { var took = performance.now() - now; trip = trip ? Math.min(trip * 1.3, trip + (took - trip) * .3) : took; }
+      if (there) { waiting = waiting.filter(function (e) { return e.n > last; }); if (more) flush(); }
+    });
+  }
 
-  // Buttons: press on touch down, repeat while held where that makes sense.
-  document.querySelectorAll('[data-key]').forEach(function (b) {
-    var first, again;
-    function stop() { clearTimeout(first); clearInterval(again); b.classList.remove('down'); }
+  function press(key) { letGo(); tap(key === 'ok' ? 14 : 8); put({ k: key }); if (key === 'play') { if (np && np.title) { np.position = tvAt() * 1000; npAt = Date.now(); np.playing = !np.playing; drawNow(); } soonNow(); } }
+
+  // A held button. The TV repeats it by itself, so the rhythm is even on any link, and stops when told the finger lifted.
+  // It also stops when it has not heard from here for half a second. The same rhythm runs here for what the hand feels.
+  var held = null;
+  function hold(key, each) {
+    letGo();
+    held = { key: key, at: performance.now() };
+    held.n = number + 1; put({ k: key, a: 'hold' });
+    held.alive = setInterval(function () { flush(true); }, 150);
+    var gap = 160, fastest = key.indexOf('vol') === 0 ? 110 : 80;
+    if (key !== 'ok') (function step() { tap(); if (each) each(); held.next = setTimeout(step, gap); gap = Math.max(fastest, gap * .92); })();
+  }
+  function letGo() {
+    if (!held) return;
+    var h = held; held = null; clearInterval(h.alive); clearTimeout(h.next);
+    put({ a: 'up', ms: Math.round(performance.now() - h.at) });
+  }
+  ['blur', 'pagehide'].forEach(function (n) { window.addEventListener(n, letGo); });
+
+  // Buttons act on touch down. A real click with no touch before it comes from a screen reader or a keyboard.
+  function button(b, down, up) {
+    var touched = 0;
     b.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); b.classList.add('down'); press(b.dataset.key);
-      if (b.hasAttribute('data-repeat')) first = setTimeout(function () { again = setInterval(function () { press(b.dataset.key); }, 130); }, 400);
+      if (e.button) return;
+      touched = Date.now(); b.classList.add('down'); try { (e.target.className === 'feel' ? e.target : b).setPointerCapture(e.pointerId); } catch (x) {}
+      down();
     });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, stop); });
-    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { b.addEventListener(n, function () { touched = Date.now(); b.classList.remove('down'); if (up) up(); }); });
+    b.addEventListener('click', function () { if (Date.now() - touched > 800) { down(); if (up) up(); } touched = 0; });
+  }
+  var HOLD = 350;
+  document.querySelectorAll('[data-key]').forEach(function (b) {
+    var key = b.dataset.key, timer;
+    button(b, function () {
+      press(key);
+      if (b.hasAttribute('data-hold')) { clearTimeout(timer); timer = setTimeout(function () { hold(key); }, HOLD); }
+    }, function () { clearTimeout(timer); if (held && held.key === key) letGo(); });
   });
+  $('power').addEventListener('click', function () { press('power'); });
+  document.addEventListener('mousedown', function (e) { if ((e.target.tagName !== 'INPUT' || e.target.className === 'feel') && !e.target.closest('code')) e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest('button, #zone, #mirror')) e.preventDefault(); });
 
-  // The touch surface: swipe to move, keep sliding to keep moving, tap to select, tap or hold an edge to step that way.
+  // The pad. A finger does one of three things on it, decided once:
+  // a tap steps once, a finger that stays holds that direction (or OK) down, a finger that travels swipes along one axis.
+  var browsing = function () {};
   (function () {
-    var pad = $('pad'), dot = $('dot'), ring = $('ring');
-    var FIRST = 26, NEXT = 44, EDGE = .24;
-    var id = null, ax, ay, moved, startedAt, hold, holdAgain;
-    function fire(dir) {
-      press(dir);
-      var h = pad.querySelector('.hint.' + dir); h.classList.add('fire'); setTimeout(function () { h.classList.remove('fire'); }, 160);
+    var zone = $('zone'), pad = $('pad'), dot = $('dot'), ok = $('ok');
+    var SLOP = 18;      // a thumb rolls this far while tapping
+    var SETTLE = 90;    // a finger still for this long is pressing, not about to swipe
+    var REST = 4;       // and still means this little
+    var OKHOLD = 200;
+    // How far the finger has travelled when each step of a swipe comes: a flick is one step, a long swipe speeds up.
+    var AT = [SLOP, 100, 146, 188, 226], ON = 36, BACK = 36;
+    var g = null, leanTimer;
+    function lean(dir, stay) { clearTimeout(leanTimer); if (dir) pad.dataset.lean = dir; else delete pad.dataset.lean; if (dir && !stay) leanTimer = setTimeout(lean, 130); }
+    function kick(dir) { var a = pad.querySelector('.arrow.' + dir); a.classList.add('fire'); clearTimeout(a.timer); a.timer = setTimeout(function () { a.classList.remove('fire'); }, 90); }
+    function step(dir, stay) { press(dir); kick(dir); lean(dir, stay); }
+    function where(e) {
+      var r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, w = r.width / 2, h = r.height / 2, round = Math.min(w, h);
+      if (Math.hypot(x, y) < round * .46) return 'ok';
+      if (Math.hypot(Math.max(0, Math.abs(x) - (w - round)), y) > round + 14) return '';
+      return Math.abs(x) / w > Math.abs(y) / h ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down');
     }
-    function edge(e) {
-      var r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      var dx = Math.min(x, 1 - x), dy = Math.min(y, 1 - y);
-      if (Math.min(dx * r.width, dy * r.height) > EDGE * Math.min(r.width, r.height)) return null;
-      return dx * r.width < dy * r.height ? (x < .5 ? 'left' : 'right') : (y < .5 ? 'up' : 'down');
-    }
-    function place(e) { var r = pad.getBoundingClientRect(); dot.style.transform = 'translate(' + (e.clientX - r.left) + 'px,' + (e.clientY - r.top) + 'px)'; }
-    function end() { clearTimeout(hold); clearInterval(holdAgain); id = null; pad.classList.remove('touch', 'press'); }
-    pad.addEventListener('pointerdown', function (e) {
-      if (id !== null) return;
-      e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (x) {}
-      ax = e.clientX; ay = e.clientY; moved = false; startedAt = Date.now(); place(e); pad.classList.add('touch', 'press');
-      var dir = edge(e);
-      if (dir) hold = setTimeout(function () { if (moved) return; moved = true; fire(dir); holdAgain = setInterval(function () { fire(dir); }, 130); }, 380);
-    });
-    pad.addEventListener('pointermove', function (e) {
-      if (e.pointerId !== id) return;
-      place(e);
-      var dx = e.clientX - ax, dy = e.clientY - ay, need = moved ? NEXT : FIRST;
-      if (Math.abs(dx) < need && Math.abs(dy) < need) return;
-      clearTimeout(hold); clearInterval(holdAgain); moved = true; pad.classList.remove('press');
-      fire(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-      ax = e.clientX; ay = e.clientY;
-    });
-    pad.addEventListener('pointerup', function (e) {
-      if (e.pointerId !== id) return;
-      if (!moved && Date.now() - startedAt < 700) {
-        var dir = edge(e);
-        if (dir) fire(dir); else { press('ok'); ring.classList.add('fire'); setTimeout(function () { ring.classList.remove('fire'); }, 180); }
+    function glow(e) { var r = pad.getBoundingClientRect(); dot.style.transform = 'translate(' + (e.clientX - r.left) + 'px,' + (e.clientY - r.top) + 'px)'; }
+    function quiet() { clearTimeout(g.settle); clearTimeout(g.hold); clearTimeout(g.long); }
+    function end() { if (!g) return; quiet(); if (g.mode === 'hold') letGo(); g = null; pad.classList.remove('swipe'); ok.classList.remove('long'); setTimeout(function () { if (!g) ok.classList.remove('fire'); }, 90); lean(); }
+
+    zone.addEventListener('pointerdown', function (e) {
+      if (g || e.button) return;
+      e.preventDefault(); try { (e.target.className === 'feel' ? e.target : zone).setPointerCapture(e.pointerId); } catch (x) {}
+      var on = where(e); g = { id: e.pointerId, x: e.clientX, y: e.clientY, on: on, mode: 'new' };
+      if (on === 'ok') {
+        ok.classList.add('fire');
+        g.hold = setTimeout(function () { g.mode = 'hold'; hold('ok'); g.long = setTimeout(function () { tap(22); ok.classList.add('long'); }, 420); }, OKHOLD);
+      } else if (on) {
+        lean(on, true);
+        g.cx = g.x; g.cy = g.y; g.crept = 0; g.nx = g.x; g.ny = g.y; g.down = performance.now();
+        g.settle = setTimeout(settle, SETTLE);
       }
-      end();
     });
-    pad.addEventListener('pointercancel', end);
-    pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    // Pressed only once the finger rests: one that creeps is a slow swipe that has just begun.
+    function settle() {
+      var crept = g.crept, shaky = performance.now() - g.down > 300 && Math.hypot(g.nx - g.x, g.ny - g.y) < 10;
+      g.cx = g.nx; g.cy = g.ny; g.crept = 0;
+      if (crept > REST && !shaky) { g.settle = setTimeout(settle, 50); return; }
+      g.mode = 'pressed'; step(g.on, true);
+      g.hold = setTimeout(function () { g.mode = 'hold'; hold(g.on, function () { kick(g.on); }); }, HOLD - SETTLE);
+    }
+    function swipe(e) {
+      var dx = e.clientX - g.x, dy = e.clientY - g.y, ax = Math.abs(dx), ay = Math.abs(dy), far = Math.max(ax, ay);
+      if (far < SLOP || (far < 32 && Math.min(ax, ay) > far * .85)) return false; // not far enough, or too slanted to tell yet
+      quiet(); ok.classList.remove('fire'); lean();
+      var side = ax > ay, dir = side ? (dx > 0 ? 1 : -1) : (dy > 0 ? 1 : -1);
+      // A finger that already stepped this way by pressing does not get that step again.
+      var done = g.mode === 'pressed' && name(side, dir) === g.on ? 1 : 0;
+      g.mode = 'swipe'; g.side = side; g.dir = dir; g.done = done; g.run = 0; g.speed = 0; g.time = e.timeStamp; g.peak = side ? g.x : g.y;
+      pad.classList.add('swipe'); travel(e);
+      return true;
+    }
+    function name(side, dir) { return side ? (dir > 0 ? 'right' : 'left') : (dir > 0 ? 'down' : 'up'); }
+    function next(i) { return i < AT.length ? AT[i] : AT[AT.length - 1] + (i - AT.length + 1) * ON; }
+    function travel(e) {
+      var at = g.side ? e.clientX : e.clientY, d = (at - g.peak) * g.dir, dt = Math.max(1, e.timeStamp - g.time);
+      if (d < 0) {
+        if (-d < BACK) return;
+        g.dir = -g.dir; g.peak = at; g.done = 1; g.run = 56; g.speed = 0; g.time = e.timeStamp; step(name(g.side, g.dir));
+        return;
+      }
+      g.speed += (d / dt - g.speed) * .4; g.time = e.timeStamp; g.peak = at;
+      // Past the first steps, a fast finger covers more ground than a slow one.
+      g.run += d * (g.done > 1 ? Math.min(1.4, Math.max(1, .5 + g.speed * .7)) : 1);
+      while (g.run >= next(g.done)) { g.done++; step(name(g.side, g.dir)); }
+    }
+    zone.addEventListener('pointermove', function (e) {
+      if (!g || e.pointerId !== g.id) return;
+      glow(e); g.nx = e.clientX; g.ny = e.clientY; g.crept = Math.max(g.crept, Math.hypot(g.nx - g.cx, g.ny - g.cy));
+      if (g.mode === 'swipe') travel(e); else if (g.mode !== 'hold') swipe(e);
+    });
+    zone.addEventListener('pointerup', function (e) {
+      if (!g || e.pointerId !== g.id) return;
+      if (g.mode === 'new' && !swipe(e)) { if (g.on === 'ok') press('ok'); else if (g.on) step(g.on); }
+      var tapped = g.mode === 'new' && g.on && g.on !== 'ok' && g.on;
+      end(); if (tapped) lean(tapped);
+    });
+    zone.addEventListener('pointercancel', end); zone.addEventListener('lostpointercapture', end); window.addEventListener('blur', end);
+
+    // The touch pad. Its moves go over one open line, each as soon as it is made. While there is no such line they add up
+    // and go as requests, a few at once, where the button waits for every move before it.
+    var touch = $('touch'), glowing = touch.querySelector('i'), fingers = {}, m = null, todo = [], flying = 0, lost = { x: 0, y: 0, w: 0 }, beat = 0, lastSent = 0, soon = 0, line = null, stuck = 0;
+    function dial() {
+      if (line && line.readyState < 2) return;
+      try {
+        var l = line = new WebSocket(location.protocol.replace('http', 'ws') + '//' + location.host + '/api/glide');
+        l.onopen = fly; l.onclose = function () { if (line === l) line = null; };
+      } catch (x) { line = null; }
+    }
+    setInterval(function () { if (line && line.readyState === 1 && document.body.classList.contains('point')) line.send(''); }, 20000);
+    function queue(x, y, w, b) {
+      var top = todo[todo.length - 1];
+      if (!top || top.b) todo.push(top = { x: 0, y: 0, w: 0 });
+      lost.x += x; lost.y += y; lost.w += w;
+      ['x', 'y', 'w'].forEach(function (k) { var n = Math.trunc(lost[k]); lost[k] -= n; top[k] += n; });
+      if (b) top.b = b;
+      fly();
+    }
+    function fly() {
+      clearTimeout(soon);
+      var o = todo[0]; if (!o) return;
+      if (!o.b && !o.x && !o.y && !o.w && !o.alive) { if (todo.length > 1) { todo.shift(); fly(); } return; }
+      if (line && line.readyState === 1) {
+        if (flying) return; // the last requests first, so nothing overtakes them
+        var now = performance.now();
+        if (line.bufferedAmount > 300) { // the network is holding things up: moves add up meanwhile
+          stuck = stuck || now; if (now - stuck > 1500) { var gone = line; line = null; stuck = 0; gone.close(); }
+          soon = setTimeout(fly, 16); return;
+        }
+        stuck = 0; todo.shift();
+        line.send((o.x || 0) + ' ' + (o.y || 0) + ' ' + (o.w || 0) + ' ' + (o.b || (o.alive ? 'alive' : '')));
+        fly(); return;
+      }
+      if (flying >= (o.b ? 1 : 3)) return;
+      var wait = o.b ? 0 : lastSent + 16 - performance.now(); if (wait > 0) { soon = setTimeout(fly, wait); return; }
+      todo.shift(); flying++; lastSent = performance.now();
+      call('/api/pointer', o).catch(function (e) { todo = []; fail(e); }).then(function () { flying--; fly(); });
+    }
+    function button(b) { queue(0, 0, 0, b); }
+    function drop() { clearInterval(beat); beat = 0; touch.classList.remove('grab'); button('up'); }
+    function many() { return Object.keys(fingers).length; }
+    touch.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation(); if (e.button) return;
+      try { (e.target.className === 'feel' ? e.target : touch).setPointerCapture(e.pointerId); } catch (x) {}
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      if (many() === 1) {
+        dial(); button('show');
+        m = { far: 0, at: e.timeStamp, two: false }; touch.classList.add('on', 'used'); spot(e);
+        m.hold = setTimeout(function () { // held still: the button stays down, to drag something
+          if (!m || m.two || m.far > 8) return;
+          m.drag = true; tap(22); touch.classList.add('grab'); button('down');
+          beat = setInterval(function () { if (!todo.length) { todo.push({ x: 0, y: 0, w: 0, alive: 1 }); fly(); } }, 250);
+        }, 450);
+      } else if (m && !m.drag) { m.two = true; clearTimeout(m.hold); }
+    });
+    function spot(e) { var r = touch.getBoundingClientRect(); glowing.style.transform = 'translate(' + (e.clientX - r.left) + 'px,' + (e.clientY - r.top) + 'px)'; }
+    touch.addEventListener('pointermove', function (e) {
+      var f = fingers[e.pointerId]; if (!f || !m) return;
+      e.stopPropagation(); spot(e);
+      var dx = e.clientX - f.x, dy = e.clientY - f.y, dt = Math.max(1, e.timeStamp - f.t); f.x = e.clientX; f.y = e.clientY; f.t = e.timeStamp;
+      m.far += Math.hypot(dx, dy);
+      if (m.two) { queue(0, 0, dy / many() / 14); return; }
+      if (m.far < 6 && !m.drag) return; // a tap that rolls a little stays where it is
+      var gain = 1.5 + Math.min(1.75, Math.hypot(dx, dy) / dt * 1.25); // slow is exact, fast crosses the screen
+      queue(dx * gain, dy * gain, 0);
+    });
+    function lift(e) {
+      if (!fingers[e.pointerId]) return;
+      e.stopPropagation(); delete fingers[e.pointerId];
+      if (many() || !m) return;
+      clearTimeout(m.hold); touch.classList.remove('on');
+      if (m.drag) drop(); else if (e.type === 'pointerup' && !m.two && m.far < 10 && e.timeStamp - m.at < 450) { tap(); button('click'); }
+      m = null; lost = { x: 0, y: 0, w: 0 };
+    }
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { touch.addEventListener(n, lift); });
+    window.addEventListener('blur', function () { if (m && m.drag) drop(); if (m) clearTimeout(m.hold); m = null; fingers = {}; touch.classList.remove('on'); });
+    var wasBrowser = false;
+    function pointing(on) {
+      if (document.body.classList.contains('point') === on) return;
+      end(); document.body.classList.toggle('point', on); $('point').setAttribute('aria-pressed', on);
+      if (on) dial();
+      button(on ? 'show' : 'hide'); // in sight only while it is used
+    }
+    $('point').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    $('point').addEventListener('click', function () { tap(); pointing(!document.body.classList.contains('point')); });
+    // Web pages need a pointer: the touch pad comes with the browser and goes with it. In between, the button decides.
+    browsing = function (on) { if (on !== wasBrowser) { wasBrowser = on; pointing(on); } };
+
+    // For a screen reader and a keyboard: the arrows and OK are real buttons too.
+    ['up', 'down', 'left', 'right'].forEach(function (dir) { pad.querySelector('.arrow.' + dir).addEventListener('click', function () { step(dir); }); });
+    ok.addEventListener('click', function () { press('ok'); });
+
+    // A computer's keyboard works as a remote too, when no text box has the cursor. A key held there is held on the TV.
+    var KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'back', ' ': 'play' }, down = null, timer;
+    document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT' || e.target.id === 'bar' || e.metaKey || e.ctrlKey || e.altKey || !onRemote()) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('button')) return;
+      var k = KEYS[e.key]; if (!k) return;
+      e.preventDefault(); if (e.repeat || down === e.key) return;
+      down = e.key; clearTimeout(timer);
+      var arrow = e.key.indexOf('Arrow') === 0;
+      if (arrow) { step(k, true); timer = setTimeout(function () { hold(k, function () { kick(k); }); }, HOLD); } else press(k);
+    });
+    document.addEventListener('keyup', function (e) { if (e.key !== down) return; down = null; clearTimeout(timer); letGo(); lean(); });
+    window.addEventListener('blur', function () { down = null; clearTimeout(timer); });
   })();
 
   // Now playing: what is on, and a bar to move it.
-  var np = null, npAt = 0, npTimer, dragging = false;
+  var np = null, npAt = 0, npTimer, dragging = false, seekAt = 0, artFor = '';
   function clock(ms) { var t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
-  function drawNow() {
-    if (!np || !np.title) { $('now').classList.add('hidden'); return; }
-    $('now').classList.remove('hidden');
-    $('npTitle').textContent = np.title; $('npSub').textContent = [np.artist, np.app].filter(Boolean).join(' · ');
-    var has = np.duration > 0; $('bar').style.display = has ? '' : 'none'; $('npTime').style.display = has ? '' : 'none';
-    if (has && !dragging) {
-      var pos = Math.min(np.duration, np.position + (np.playing ? Date.now() - npAt : 0));
-      $('fill').style.width = (pos / np.duration * 100) + '%'; $('npTime').textContent = clock(pos) + ' / ' + clock(np.duration);
-    }
+  function drawBar(pos) {
+    $('fill').style.width = (pos / np.duration * 100) + '%'; $('npAt').textContent = clock(pos); $('npLeft').textContent = clock(np.duration);
+    var b = $('bar'); b.setAttribute('aria-valuemax', Math.round(np.duration / 1000)); b.setAttribute('aria-valuenow', Math.round(pos / 1000)); b.setAttribute('aria-valuetext', clock(pos) + ' of ' + clock(np.duration));
   }
+  // The place above the pad holds one thing: the assistant, the TV's screen, what is playing, or favorites to start.
+  function drawNow() {
+    var on = !!(np && np.title), has = on && np.duration > 0;
+    document.body.classList.toggle('media', on); document.body.classList.toggle('playing', on && np.playing); $('playLabel').textContent = on && np.playing ? 'Pause' : 'Play';
+    $('now').classList.toggle('hidden', !on || asking || (mirrorOn && !has)); $('now').classList.toggle('bare', mirrorOn); $('now').classList.toggle('still', !has);
+    $('quick').classList.toggle('hidden', on || mirrorOn || asking || !$('quick').firstChild); $('mirror').classList.toggle('hidden', !onTyping() && (!mirrorOn || asking));
+    if (!on) return;
+    $('npTitle').textContent = np.title; $('npSub').textContent = [np.artist, np.app].filter(Boolean).join(' · ');
+    $('track').classList.toggle('hidden', !has); $('skipBack').classList.toggle('hidden', !np.seek); $('skipOn').classList.toggle('hidden', !np.seek);
+    if (has && !dragging) drawBar(tvAt() * 1000);
+  }
+  function soonNow() { clearTimeout(npTimer); npTimer = setTimeout(pollNow, 900); }
   function pollNow() {
     clearTimeout(npTimer);
     if (document.hidden || $('app').classList.contains('hidden')) return;
+    var asked = Date.now();
     call('/api/now' + (mirrorOn ? '?watch' : '')).then(function (n) {
-      var changed = !np || np.title !== n.title; np = n; npAt = Date.now();
-      if (changed) { var a = $('art'); if (n.art) { a.style.display = ''; a.src = '/api/art?' + encodeURIComponent(n.title || ''); } else a.style.display = 'none'; }
-      drawSleep(n.sleep || 0); drawNow();
-    }).catch(function () {}).then(function () { npTimer = setTimeout(pollNow, 2500); });
+      browsing(!!n.browser); $('typeNow').classList.toggle('hidden', !n.typing || onTyping()); front = n.front || '';
+      // An answer from before the bar was moved would make it jump back.
+      if (np && np.title === n.title && asked - seekAt < 1500) { n.position = tvAt() * 1000; }
+      np = n; npAt = Date.now();
+      var want = n.art ? n.title || '' : '';
+      if (want !== artFor) { artFor = want; var a = $('art'); a.classList.toggle('hidden', !want); if (want) a.src = '/api/art?' + encodeURIComponent(want); }
+      drawSleep(n.sleep || 0); drawNow(); if (mirrorOn && !asking) setBlank(blank);
+    }).catch(function () {}).then(function () { clearTimeout(npTimer); npTimer = setTimeout(pollNow, 2500); });
   }
-  setInterval(drawNow, 500);
+  setInterval(function () { if (!document.hidden) drawNow(); }, 500);
+  // Only the newest place matters, so quick skips never line up behind each other.
+  var seeking = false, seekNext = null;
+  function seek(pos) {
+    np.position = Math.min(np.duration, Math.max(0, Math.round(pos))); npAt = seekAt = Date.now(); drawNow(); tap();
+    seekNext = np.position; if (seeking) return;
+    (function go() {
+      if (seekNext === null) { seeking = false; return; }
+      seeking = true; var p = seekNext; seekNext = null; call('/api/seek', { position: p }).catch(fail).then(go);
+    })();
+  }
+  $('skipBack').addEventListener('click', function () { seek(tvAt() * 1000 - 10000); });
+  $('skipOn').addEventListener('click', function () { seek(tvAt() * 1000 + 10000); });
   (function () {
     var bar = $('bar');
     function at(e) { var r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); }
-    bar.addEventListener('pointerdown', function (e) { if (!np || !np.seek) return; dragging = true; bar.classList.add('drag'); try { bar.setPointerCapture(e.pointerId); } catch (x) {} $('fill').style.width = at(e) * 100 + '%'; });
-    bar.addEventListener('pointermove', function (e) { if (!dragging) return; var f = at(e); $('fill').style.width = f * 100 + '%'; $('npTime').textContent = clock(f * np.duration) + ' / ' + clock(np.duration); });
-    function up(e) { if (!dragging) return; dragging = false; bar.classList.remove('drag'); var pos = Math.round(at(e) * np.duration); np.position = pos; npAt = Date.now(); tap();
-      send('/api/seek', { position: pos }); }
-    bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', function () { dragging = false; bar.classList.remove('drag'); });
+    bar.addEventListener('pointerdown', function (e) { if (!np || !np.seek) return; dragging = true; bar.classList.add('drag'); try { bar.setPointerCapture(e.pointerId); } catch (x) {} drawBar(at(e) * np.duration); });
+    bar.addEventListener('pointermove', function (e) { if (dragging && np && np.duration) drawBar(at(e) * np.duration); });
+    function stop() { dragging = false; bar.classList.remove('drag'); }
+    bar.addEventListener('pointerup', function (e) { if (!dragging) return; stop(); if (np && np.duration) seek(at(e) * np.duration); });
+    bar.addEventListener('pointercancel', stop);
+    bar.addEventListener('keydown', function (e) { var d = e.key === 'ArrowLeft' ? -10000 : e.key === 'ArrowRight' ? 10000 : 0; if (d && np && np.seek) { e.preventDefault(); seek(tvAt() * 1000 + d); } });
   })();
 
-  // The sheet behind the TV's name: sleep timer, sending a photo or video, sharing from other apps.
-  function sheet(open) { document.body.classList.toggle('sheet', open); if (!open) { $('steps').classList.add('hidden'); $('assist').classList.add('hidden'); $('assistKey').classList.add('hidden'); $('assistKey').textContent = ''; } else drawAssist(); }
-  $('title').addEventListener('click', function () { tap(); sheet(true); });
-  $('shade').addEventListener('click', function () { sheet(false); });
+  // The More page. Leaving it closes what was open there, the assistant's key above all.
+  function fold(id, open) { $(id).classList.toggle('hidden', !open); $(id).previousElementSibling.classList.toggle('open', open); if (open) $(id).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  function moreShown(on) { if (on) { drawAssist(); return; } fold('steps', false); fold('assist', false); $('assistKey').classList.add('hidden'); $('assistKey').textContent = ''; }
   var sleepLeft = 0;
   function drawSleep(seconds) {
     sleepLeft = seconds;
-    $('sleepTitle').textContent = seconds > 0 ? 'Sleep timer · TV turns off in ' + Math.ceil(seconds / 60) + ' min' : 'Sleep timer';
+    $('sleepTitle').textContent = seconds > 0 ? 'The TV turns off in ' + Math.ceil(seconds / 60) + ' min' : 'Turn the TV off after';
     if (seconds === 0) document.querySelectorAll('#sleep button').forEach(function (b) { b.classList.toggle('on', b.dataset.min === '0'); });
   }
   document.querySelectorAll('#sleep button').forEach(function (b) {
@@ -466,34 +872,39 @@
       }).catch(fail);
     });
   });
-  $('pick').addEventListener('click', function () { $('file').click(); });
+  $('dream').addEventListener('click', function () { press('screensaver'); });
+  $('pick').addEventListener('click', function () { tap(); $('file').click(); });
   $('file').addEventListener('change', function () {
     var f = this.files[0]; this.value = ''; if (!f) return;
     var x = new XMLHttpRequest(); x.open('POST', '/api/show'); x.setRequestHeader('X-Tvf', '1'); x.setRequestHeader('Content-Type', f.type || 'image/jpeg');
     $('pickTitle').textContent = 'Sending'; $('pickSub').textContent = '0%';
-    function done(text) { $('pickTitle').textContent = 'Photo or video'; $('pickSub').textContent = 'Shows it full screen on the TV'; if (text) note(text); }
+    function done(text) { $('pickTitle').textContent = 'Photo or video'; $('pickSub').textContent = 'Pick one from this phone'; if (text) note(text); }
     x.upload.onprogress = function (e) { if (e.lengthComputable) $('pickSub').textContent = Math.round(e.loaded / e.total * 100) + '%'; };
-    x.onload = function () { if (x.status === 200) { done('On the TV now'); sheet(false); } else { var m = ''; try { m = JSON.parse(x.responseText).error; } catch (e) {} done(m || 'The TV did not take it'); } };
+    x.onload = function () { if (x.status === 200) { done('On the TV now'); } else { var m = ''; try { m = JSON.parse(x.responseText).error; } catch (e) {} done(m || 'The TV did not take it'); } };
     x.onerror = function () { done('The TV did not take it'); };
     x.send(f);
   });
   $('share').addEventListener('click', function () {
-    var box = $('steps'); if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    tap(); var box = $('steps'); if (!box.classList.contains('hidden')) { fold('steps', false); return; }
     box.textContent = '';
-    function p(tag, text) { var e = document.createElement(tag); e.textContent = text; return e; }
-    box.appendChild(p('div', 'Right now: copy a link, open the Keyboard tab here and paste it under Send a link.'));
-    box.appendChild(p('div', 'To get Send to TV in every Share menu, make this once in the Shortcuts app:'));
-    var ol = document.createElement('ol');
-    [['New shortcut, add the action Open URLs.'],
-     ['As its address type this, then add Shortcut Input right after it:', location.origin + '/?k=' + proof + '&open='],
-     ['In the shortcut\'s details turn on Show in Share Sheet. Name it Send to TV.']].forEach(function (s) { var li = p('li', s[0]); if (s[1]) li.appendChild(p('code', s[1])); ol.appendChild(li); });
-    box.appendChild(ol);
-    box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    function add(tag, text, kind) { var e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; box.appendChild(e); return e; }
+    if (!/iPhone|iPad|Macintosh/.test(navigator.userAgent)) { add('p', 'Copy a link in any app, open Keyboard here and paste it.'); fold('steps', true); return; }
+    add('p', 'Puts Send to TV in the Share menu of Safari, YouTube and every other app. You do this once.');
+    var line = add('div', '', 'line'), copy = document.createElement('button'), get = document.createElement('button'), address = location.origin + '/api/send?k=' + sendKey + '&u=';
+    copy.className = 'soft'; copy.textContent = '1. Copy address'; get.className = 'go'; get.textContent = '2. Add to iPhone';
+    line.appendChild(copy); line.appendChild(get);
+    add('p', 'When Shortcuts asks for the address, paste it. Then, in any app: Share, Send to TV.');
+    copy.addEventListener('click', function () {
+      tap(); var a = document.createElement('textarea'); a.value = address; a.readOnly = true; a.style.cssText = 'position:fixed;opacity:0;font-size:16px;-webkit-user-select:text;user-select:text'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, 999);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); copy.textContent = ok ? 'Copied' : '1. Copy address'; if (!ok) add('code', address);
+    });
+    get.addEventListener('click', function () { tap(); window.open('/Send%20to%20TV.shortcut', '_blank'); });
+    fold('steps', true);
   });
 
   // A link made on this phone's own remote page carries a proof only this page can read (k=). Any other site can
   // point the phone at this address too, so without the proof nothing happens until the owner taps.
-  var proof = '', given = (location.search.match(/[?&]k=([0-9a-f]+)/) || [])[1] || '';
+  var sendKey = '', proof = '', given = (location.search.match(/[?&]k=([0-9a-f]+)/) || [])[1] || '';
   function trusted() { return !!proof && given === proof; }
   function confirmFirst(text, label, go) {
     $('bannerText').textContent = text; var b = $('bannerGo'); b.textContent = label; b.classList.remove('hidden');
@@ -528,6 +939,8 @@
   // The owner's assistant: where the TV sends what it hears, and the key that lets the assistant drive the TV.
   function drawAssist() {
     return call('/api/assistant').then(function (a) {
+      askReady = a.ready; askNamed(a.name || '');
+      if (document.activeElement !== $('assistName')) $('assistName').value = a.name || '';
       $('assistSub').textContent = a.ready ? 'Connected to ' + a.url.replace(/^https?:\/\//, '') : 'Not connected';
       if (document.activeElement !== $('assistUrl')) $('assistUrl').value = a.url || '';
       $('assistToken').placeholder = a.ready ? 'Key (leave empty to keep it)' : 'Key the assistant expects';
@@ -535,11 +948,11 @@
       $('assistNew').textContent = a.key ? 'Make a new key (the old one stops working)' : 'Make a key for the assistant';
     }).catch(function () {});
   }
-  $('assistRow').addEventListener('click', function () { tap(); $('assist').classList.toggle('hidden'); if (!$('assist').classList.contains('hidden')) $('assist').scrollIntoView({ behavior: 'smooth', block: 'end' }); });
+  $('assistRow').addEventListener('click', function () { tap(); fold('assist', $('assist').classList.contains('hidden')); });
   $('assistSave').addEventListener('click', function () {
     var u = $('assistUrl').value.trim(); if (!u) { note('Type the address of your assistant'); return; }
     if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
-    call('/api/assistant', { url: u, token: $('assistToken').value.trim() }).then(function () { $('assistToken').value = ''; note('Saved'); drawAssist(); }).catch(fail);
+    call('/api/assistant', { url: u, token: $('assistToken').value.trim(), name: $('assistName').value.trim() }).then(function () { $('assistToken').value = ''; note('Saved'); drawAssist(); }).catch(fail);
   });
   $('assistOff').addEventListener('click', function () {
     call('/api/assistant', { url: '' }).then(function () { $('assistUrl').value = ''; $('assistToken').value = ''; $('assistKey').classList.add('hidden'); note('Disconnected'); drawAssist(); }).catch(fail);
@@ -554,11 +967,32 @@
 
   $('bannerClose').addEventListener('click', function () { location.href = '/'; });
 
-  // The TV's screen, live. Each picture is asked for when the last one has been drawn, so a slow link just shows fewer of them.
-  var mirrorOn = false, frameBusy = false, frameUrl = null, frameFails = 0, frameTimer;
+  // The TV's screen, live. How the pictures get here is screen.js's business. Without it they are asked
+  // for one by one: the next when the last has been drawn, so a slow link just shows fewer.
+  var mirrorOn = false, player = window.TvScreen, playerOn = false, frameBusy = false, frameUrl = null, frameFails = 0, frameTimer;
+  var typeBlind = false; // the picture failed on the keyboard page: leave it until the page is opened again
+  function seeing() { return !document.hidden && (onTyping() ? !typeBlind : mirrorOn && !asking && onRemote()); }
+  function lose() { note('The TV could not show its screen'); if (onTyping()) { typeBlind = true; live(); } else mirror(false); }
+  function live() {
+    var want = seeing();
+    if (player) {
+      if (want && !playerOn) { playerOn = true; $('screen').classList.add('hidden'); try { player.onState = heard; player.start($('feed'), {}); if (document.body.classList.contains('full')) player.full(true); } catch (e) { noPlayer(); } }
+      else if (!want && playerOn) { playerOn = false; try { player.stop(); } catch (e) {} $('mirror').classList.remove('live'); }
+      return;
+    }
+    if (want) frame();
+  }
+  function heard(s) {
+    if (!playerOn || !s) return;
+    // It has tried every way it knows. Asking for the state tells whether this phone is still paired.
+    if (s.failed) { lose(); load(); return; }
+    $('mirror').classList.toggle('live', !!s.live); setBlank(!!s.blank);
+  }
+  function noPlayer() { var p = player; player = null; playerOn = false; try { p.stop(); } catch (e) {} $('feed').textContent = ''; $('mirror').classList.remove('live'); live(); }
+  function full(on) { document.body.classList.toggle('full', on); if (player && player.full) { try { player.full(on); } catch (e) {} } }
   function frame() {
     clearTimeout(frameTimer);
-    if (!mirrorOn || frameBusy || document.hidden || !$('remoteView').classList.contains('on') || $('app').classList.contains('hidden')) return;
+    if (frameBusy || !seeing()) return;
     frameBusy = true;
     var wide = document.body.classList.contains('full') ? 1280 : 640;
     fetch('/api/screen?w=' + wide, { credentials: 'same-origin' }).then(function (r) {
@@ -569,24 +1003,55 @@
       var url = URL.createObjectURL(blob), img = $('screen');
       return new Promise(function (done) {
         img.onload = img.onerror = function () { if (frameUrl) URL.revokeObjectURL(frameUrl); frameUrl = url; done(); };
-        img.src = url;
+        img.src = url; img.classList.remove('hidden');
       });
-    }).then(function () { frameFails = 0; $('mirror').classList.add('live'); veil(); }, function () { frameFails++; }).then(function () {
+    }).then(function () { frameFails = 0; $('mirror').classList.add('live'); setBlank(dark()); }, function () { frameFails++; }).then(function () {
       frameBusy = false;
-      if (frameFails >= 6) { mirror(false); note('The TV could not show its screen'); return; }
+      if (frameFails >= 6) { frameFails = 0; lose(); return; }
       frameTimer = setTimeout(frame, frameFails ? 1200 : blank ? 1000 : 40);
     });
   }
   // A film on a TV is often drawn where a picture of the screen cannot reach, and comes out black.
   // Then the card says what is playing instead of showing nothing.
   var probe = document.createElement('canvas'), blank = false; probe.width = 16; probe.height = 9;
-  function veil() {
+  function dark() {
     try {
       var c = probe.getContext('2d'); c.drawImage($('screen'), 0, 0, 16, 9);
       var d = c.getImageData(0, 0, 16, 9).data, sum = 0;
       for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
-      blank = sum / (16 * 9 * 3) < 5;
-    } catch (e) { blank = false; }
+      return sum / (16 * 9 * 3) < 5;
+    } catch (e) { return false; }
+  }
+  // The page takes its colours from the TV: from the picture when it shows, else from the cover or the app that is open.
+  var front = '', frontArt = new Image(), frontFor = '', shades = '';
+  function shade(d, x0, x1, y0, y1, light) {
+    var r = 0, g = 0, b = 0, sum = 0;
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
+      var i = (y * 16 + x) * 4, hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]), w = .05 + (hi - lo) / 255;
+      r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; sum += w;
+    }
+    r /= sum * 255; g /= sum * 255; b /= sum * 255;
+    var hi2 = Math.max(r, g, b), lo2 = Math.min(r, g, b), c = hi2 - lo2, h = !c ? 0 : hi2 === r ? ((g - b) / c + 6) % 6 : hi2 === g ? (b - r) / c + 2 : (r - g) / c + 4, s = hi2 ? c / hi2 : 0;
+    // Grey stays warm, and nothing gets so light that white words on it are hard to read.
+    return s < .08 ? 'hsl(330 14% ' + light + '%)' : 'hsl(' + Math.round(h * 60) + ' ' + Math.round(Math.min(66, 26 + s * 60)) + '% ' + light + '%)';
+  }
+  function glow() {
+    if (document.hidden) return;
+    var from = null, pic = $('feed').firstElementChild;
+    if (seeing() && !blank && $('mirror').classList.contains('live')) from = player ? pic : $('screen');
+    else if (np && np.title && np.art && $('art').naturalWidth) from = $('art');
+    else if (front) { if (frontFor !== front) { frontFor = front; frontArt.src = '/api/picture?id=' + encodeURIComponent(front); } if (frontArt.complete && frontArt.naturalWidth) from = frontArt; }
+    if (!from) return;
+    try {
+      var c = probe.getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 16, 9); c.drawImage(from, 0, 0, 16, 9);
+      var d = c.getImageData(0, 0, 16, 9).data, all = [shade(d, 0, 5, 0, 9, 38), shade(d, 11, 16, 0, 9, 37), shade(d, 0, 16, 4, 9, 25)];
+      if (all.join() === shades) return; shades = all.join();
+      ['--a', '--b', '--c'].forEach(function (n, i) { document.body.style.setProperty(n, all[i]); });
+    } catch (e) {}
+  }
+  setInterval(glow, 1500);
+  function setBlank(on) {
+    blank = on;
     $('mirror').classList.toggle('dark', blank);
     if (blank) {
       $('veilTitle').textContent = np && np.title ? np.title : 'Nothing to show right now';
@@ -601,14 +1066,14 @@
   function tubeSay(o) { try { $('tube').contentWindow.postMessage(JSON.stringify(o), 'https://www.youtube.com'); } catch (e) {} }
   function tubeDo(f, a) { tubeSay({ event: 'command', func: f, args: a || [] }); }
   function tube() {
-    var want = mirrorOn && np && np.youtube ? np.youtube : null;
+    var want = mirrorOn && !asking && onRemote() && np && np.youtube ? np.youtube : null;
     if (want !== tubeId) {
       tubeId = want; tubeHeard = false; tubeState = -1; tubeHeld = false;
       $('tube').src = want ? 'https://www.youtube.com/embed/' + want + '?playsinline=1&enablejsapi=1&rel=0&start=' + Math.floor(tvAt()) + '&origin=' + encodeURIComponent(location.origin) : 'about:blank';
     }
     var showing = !!tubeId && blank;
     $('mirror').classList.toggle('tube', showing);
-    if (showing) document.body.classList.remove('full');
+    if (showing && document.body.classList.contains('full')) full(false);
   }
   window.addEventListener('message', function (e) {
     if (e.origin !== 'https://www.youtube.com' || e.source !== $('tube').contentWindow) return;
@@ -626,115 +1091,383 @@
   function mirror(on) {
     mirrorOn = on; frameFails = 0;
     try { localStorage.setItem('mirror', on ? '1' : ''); } catch (e) {}
-    $('eye').classList.toggle('on', on); $('mirror').classList.toggle('hidden', !on);
-    if (!on) { document.body.classList.remove('full'); $('mirror').classList.remove('live'); tube(); } else { frame(); pollNow(); }
+    $('eye').classList.toggle('on', on); $('eye').setAttribute('aria-pressed', on); document.body.classList.toggle('mirror', on);
+    if (!on) { full(false); $('mirror').classList.remove('live', 'dark'); blank = false; tube(); } else pollNow();
+    live(); drawNow();
   }
-  ['pointerdown', 'pointerup', 'pointermove'].forEach(function (n) { $('eye').addEventListener(n, function (e) { e.stopPropagation(); }); });
-  $('eye').addEventListener('click', function (e) { e.stopPropagation(); tap(); mirror(!mirrorOn); });
-  $('mirror').addEventListener('click', function () { tap(); document.body.classList.toggle('full'); });
+  // From another tab the button leads back to the remote, where the picture is.
+  $('eye').addEventListener('click', function () { tap(); var there = onRemote() && !asking; if (!there) { tab(0); askPanel(false); } mirror(!there || !mirrorOn); });
+  // On the keyboard page and with the touch pad out, touching the picture touches the TV in the same place.
+  $('mirror').addEventListener('click', function (e) {
+    tap(); var big = document.body.classList.contains('full');
+    if (big || !(onTyping() || document.body.classList.contains('point'))) { full(!big); return; }
+    var r = $('mirror').getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    var u = document.createElement('u'); u.style.left = x * 100 + '%'; u.style.top = y * 100 + '%'; $('mirror').appendChild(u); setTimeout(function () { u.remove(); }, 450);
+    call('/api/touch', { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }).catch(fail);
+    // Another box on the TV, so what was typed before stays there.
+    if (onTyping()) { drop1(); $('text').focus({ preventScroll: true }); }
+  });
   try { if (localStorage.getItem('mirror')) mirror(true); } catch (e) {}
 
-  // Tabs
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('nav button'));
-  tabs.forEach(function (b, i) {
-    b.addEventListener('click', function () {
-      tabs.forEach(function (t) { t.classList.toggle('on', t === b); });
-      document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('on', v.id === b.dataset.view); });
-      $('thumb').style.transform = 'translateX(' + (i * 100) + '%)';
-      if (b.dataset.view !== 'typeView') document.activeElement && document.activeElement.blur();
-      if (b.dataset.view === 'appsView') load();
-      if (b.dataset.view === 'remoteView') setTimeout(frame, 250);
-      tap();
+  // The owner's assistant. A question goes to the TV, which passes it on, and the answer is fetched when it is there. That can
+  // take minutes, and nothing else waits for it. The last few exchanges stay here while the page is open, and nowhere else.
+  var asking = false, askReady = false, turns = [], askTimer, aloud = false;
+  function askNamed(name) {
+    var label = name || 'Assistant';
+    $('askName').textContent = $('askLabel').textContent = label; $('askOpen').setAttribute('aria-label', label); $('ask').setAttribute('aria-label', label);
+  }
+  function askWaiting() { return turns.length && turns[0].waiting ? turns[0] : null; }
+  function askPanel(open) {
+    asking = open; document.body.classList.toggle('ask', open); $('ask').classList.toggle('hidden', !open); $('askOpen').setAttribute('aria-expanded', open);
+    if (open) { $('askOpen').classList.remove('news'); full(false); } else $('askText').blur();
+    drawNow(); live(); tube();
+  }
+  function drawAsk() {
+    var log = $('askLog'), wait = askWaiting(); log.textContent = '';
+    $('askOpen').classList.toggle('busy', !!wait); $('askSend').disabled = $('askTalk').disabled = !!wait;
+    turns.forEach(function (t) {
+      function add(tag, kind, words) { var e = document.createElement(tag); e.className = kind; e.textContent = words; row.appendChild(e); return e; }
+      var row = document.createElement('div'); row.className = 'turn';
+      if (t.asked) add('div', 'q', t.asked);
+      if (t.waiting) {
+        var w = add('div', 'wait', ''), s = document.createElement('span'), b = document.createElement('button'), dot = document.createElement('i'); dot.className = 'pulse';
+        s.textContent = t.slow ? 'Still working on it. The remote works as usual' : 'Thinking'; b.textContent = 'Stop';
+        b.addEventListener('click', function () { tap(); call('/api/ask', { stop: true }).catch(fail); askDone(t, { error: 'Stopped' }); });
+        w.appendChild(dot); w.appendChild(s); w.appendChild(b);
+      } else add('div', t.error ? 'a bad' : 'a', t.error || t.say || 'Done');
+      // Only when the browser would not play it by itself.
+      if (t.sound) {
+        var h = add('button', 'hear', ''); h.innerHTML = '<svg class="solid" viewBox="0 0 24 24"><path d="M7 5.2v13.6a1.2 1.2 0 0 0 1.83 1.02l11-6.8a1.2 1.2 0 0 0 0-2.04l-11-6.8A1.2 1.2 0 0 0 7 5.2z"/></svg>'; h.appendChild(document.createTextNode('Play reply'));
+        h.addEventListener('click', function () { play(t, t.sound); });
+      }
+      log.appendChild(row);
     });
+  }
+  function askDone(t, r) {
+    if (!t.waiting) return;
+    t.waiting = false; clearTimeout(askTimer); clearTimeout(t.slowly);
+    t.asked = t.asked || r.heard || (r.error ? '' : 'Your recording'); t.say = r.say || ''; t.error = r.error || '';
+    drawAsk(); $('askLog').scrollTop = 0; soonNow();
+    if (t.error === 'Stopped') return;
+    if (!asking || !onRemote()) { $('askOpen').classList.add('news'); var words = t.error || t.say; if (words) note(words.length > 140 ? words.slice(0, 140) + '\u2026' : words); }
+    if (aloud && !t.error) speak(t, r.audio);
+  }
+  function askLook(t) {
+    clearTimeout(askTimer);
+    if (!t.waiting || document.hidden) return; // looked for again when the page is back
+    call('/api/ask').then(function (r) {
+      if (r.id !== t.id) askDone(t, { error: 'The answer was lost. Ask again' }); else if (!r.waiting) askDone(t, r);
+    }).catch(function () {}).then(function () { if (t.waiting) { clearTimeout(askTimer); askTimer = setTimeout(function () { askLook(t); }, t.slow ? 2000 : 800); } });
+  }
+  function askSend(words, sound) {
+    if (askWaiting()) { note('One question at a time'); return false; }
+    if (!askReady) { askSetup(); return false; }
+    hush(); turns.forEach(function (o) { o.sound = null; });
+    var t = { asked: words, waiting: true }; turns.unshift(t); turns.length = Math.min(turns.length, 5);
+    t.slowly = setTimeout(function () { t.slow = true; if (t.waiting) drawAsk(); }, 12000);
+    drawAsk(); $('askLog').scrollTop = 0;
+    var head = { 'Content-Type': 'audio/wav', 'X-Tvf': '1' }, body = { text: words };
+    if (aloud) { unlock(); head['X-Voice'] = '1'; body.voice = true; }
+    (sound ? call('/api/ask', undefined, { method: 'POST', headers: head, body: sound }) : call('/api/ask', body))
+      .then(function (r) { t.id = r.id; askLook(t); }).catch(function (e) { askDone(t, { error: e.message || 'Pair this phone again' }); });
+    return true;
+  }
+  function askTyped() { var i = $('askText'), v = i.value.trim(); if (v && askSend(v)) { i.value = ''; i.blur(); tap(); } }
+  function askSetup() { tab(3); fold('assist', true); }
+  $('askOpen').addEventListener('click', function () {
+    tap();
+    if (!askReady) { askSetup(); return; }
+    askPanel(!asking); if (asking && !askWaiting()) $('askText').focus({ preventScroll: true });
+  });
+  $('askClose').addEventListener('click', function () { tap(); askPanel(false); });
+  $('askSend').addEventListener('click', askTyped);
+  $('askText').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askTyped(); } });
+
+  // Replies aloud on the phone: in the assistant's own voice when it sent one, else in the phone's.
+  // An iPhone plays sound later only through a player that was started during a touch, so sending a question starts it on silence.
+  var speaker = new Audio(), playing = null, SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
+  function hush() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} speaker.pause(); if (playing) { URL.revokeObjectURL(playing); playing = null; } }
+  function unlock() {
+    speaker.onended = speaker.onerror = null; speaker.src = SILENCE; var p = speaker.play(); if (p) p.catch(function () {});
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+  function speak(t, own) {
+    if (!own) { read(t.say); return; }
+    fetch('/api/ask/audio', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('none'); return r.blob(); })
+      .then(function (sound) { if (aloud && t === turns[0]) play(t, sound); }, function () { read(t.say); });
+  }
+  function play(t, sound) {
+    hush(); t.sound = null; var mine = playing = URL.createObjectURL(sound);
+    speaker.onended = function () { if (playing === mine) hush(); };
+    speaker.src = mine;
+    speaker.play().then(function () { drawAsk(); }, function (e) {
+      if (playing !== mine) return;
+      hush();
+      if (e.name === 'NotAllowedError') { t.sound = sound; drawAsk(); } else { drawAsk(); read(t.say); }
+    });
+  }
+  // In the language of the reply, where its letters tell.
+  function voiceFor(words) {
+    var kinds = [['el', /[\u0370-\u03ff\u1f00-\u1fff]/g], ['ru', /[\u0400-\u04ff]/g], ['ar', /[\u0600-\u06ff]/g], ['he', /[\u0590-\u05ff]/g], ['hi', /[\u0900-\u097f]/g], ['th', /[\u0e00-\u0e7f]/g], ['ko', /[\uac00-\ud7af]/g], ['ja', /[\u3040-\u30ff]/g], ['zh', /[\u4e00-\u9fff]/g]];
+    var best = '', most = (words.match(/[a-z]/gi) || []).length;
+    kinds.forEach(function (k) { var n = (words.match(k[1]) || []).length; if (n > most) { most = n; best = k[0]; } });
+    return best;
+  }
+  function read(words) { if (!aloud || !words) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(words), l = voiceFor(words); if (l) u.lang = l; speechSynthesis.speak(u); } catch (e) {} }
+  try { aloud = localStorage.getItem('aloud') === '1'; } catch (e) {}
+  $('askAloud').setAttribute('aria-checked', aloud);
+  $('askAloud').addEventListener('click', function () {
+    tap(); aloud = !aloud; this.setAttribute('aria-checked', aloud); try { localStorage.setItem('aloud', aloud ? '1' : ''); } catch (e) {}
+    if (aloud) { unlock(); note('Replies are read aloud on this phone'); } else { hush(); turns.forEach(function (t) { t.sound = null; }); drawAsk(); note('Replies are not read aloud'); }
   });
 
-  // Live keyboard: only the difference from what the TV already has is sent.
+  // On plain http there is no microphone for the page, but the phone's keyboard has one of its own.
+  if (!window.isSecureContext) { $('askTalk').classList.remove('hidden'); $('askTalk').addEventListener('click', function () { tap(); $('askText').focus(); note('Talk with the microphone on your keyboard'); }); }
+
+  // Hold to talk. A browser gives the microphone only to a page it calls secure, so on plain http the button is not there.
+  if (window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) (function () {
+    var LONGEST = 30, b = $('askTalk'), wanted = false, recorder = null, limit;
+    b.classList.remove('hidden');
+    function start() {
+      if (askWaiting() || recorder) return;
+      wanted = true; hush(); tap(); if (aloud) unlock();
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        function close() { stream.getTracks().forEach(function (t) { t.stop(); }); }
+        if (!wanted) { close(); note('Hold the button while you talk'); return; }
+        var parts = [], began = Date.now(); recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = function (e) { parts.push(e.data); };
+        recorder.onstop = function () {
+          var type = recorder.mimeType; recorder = null; close();
+          if (Date.now() - began < 400) { note('Hold the button while you talk'); return; }
+          wav(new Blob(parts, { type: type })).then(function (w) { askSend('', w); }).catch(function () { note('That recording cannot be read'); });
+        };
+        recorder.start(); limit = setTimeout(stop, LONGEST * 1000);
+      }).catch(function () { wanted = false; note('The browser did not allow the microphone'); });
+    }
+    function stop() { wanted = false; clearTimeout(limit); if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+    button(b, start, stop);
+    // 16 kHz, one channel, 16 bits: what every speech service reads.
+    function wav(blob) {
+      var Ctx = window.AudioContext || window.webkitAudioContext, c = new Ctx();
+      return blob.arrayBuffer().then(function (a) { return c.decodeAudioData(a); }).then(function (sound) {
+        c.close();
+        var count = Math.min(LONGEST * 16000, Math.ceil(sound.duration * 16000)), off = new OfflineAudioContext(1, count, 16000), from = off.createBufferSource();
+        from.buffer = sound; from.connect(off.destination); from.start();
+        return off.startRendering();
+      }).then(function (r) {
+        var d = r.getChannelData(0), n = d.length, v = new DataView(new ArrayBuffer(44 + n * 2)), peak = .001;
+        function word(at, s) { for (var i = 0; i < 4; i++) v.setUint8(at + i, s.charCodeAt(i)); }
+        word(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); word(8, 'WAVE'); word(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 2, true);
+        for (var i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+        for (i = 0; i < n; i++) v.setInt16(44 + i * 2, d[i] * Math.min(10, .6 / peak) * 32767, true);
+        return new Blob([v], { type: 'audio/wav' });
+      });
+    }
+  })();
+
+  // Tabs
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('nav [data-view]'));
+  function tab(i) {
+    tabs.forEach(function (t, k) { t.classList.toggle('on', k === i); if (k === i) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('on', v.id === tabs[i].dataset.view); });
+    $('thumb').style.transform = 'translateX(' + (i * 100) + '%)';
+    // The keyboard comes up with its tab: that is what the tab was opened for.
+    if (i !== 0 && asking) askPanel(false);
+    full(false); typeBlind = false;
+    // The picture goes along to the keyboard, to see what is being typed.
+    if (i === 1) $('typeView').insertBefore($('mirror'), $('typeView').firstChild); else if (!$('stage').contains($('mirror'))) $('stage').insertBefore($('mirror'), $('now'));
+    tube(); drawNow();
+    if (i === 1) $('text').focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
+    if (i === 1) $('typeNow').classList.add('hidden');
+    if (i === 2) load();
+    moreShown(i === 3);
+    live();
+  }
+  $('typeNow').addEventListener('click', function () { tap(); tab(1); });
+  tabs.forEach(function (b, i) { b.addEventListener('click', function () { tap(); tab(i); }); });
+
+  // Live keyboard: only the difference from what the TV already has is sent, in the same lane as the buttons.
   var text = $('text'), sent = '';
   function sync() {
-    var now = text.value, same = 0;
-    while (same < sent.length && same < now.length && sent[same] === now[same]) same++;
-    for (var i = sent.length; i > same; i--) send('/api/key', { key: 'delete' });
-    if (now.length > same) send('/api/text', { text: now.slice(same) });
-    sent = now;
+    var now = Array.from(text.value), had = Array.from(sent), same = 0;
+    while (same < had.length && same < now.length && had[same] === now[same]) same++;
+    for (var i = had.length; i > same; i--) put({ k: 'delete', keep: true });
+    for (i = same; i < now.length; i += 200) put({ text: now.slice(i, i + 200).join(''), keep: true });
+    sent = text.value;
   }
-  text.addEventListener('input', sync);
-  text.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); press('enter'); text.value = ''; sent = ''; } });
-  $('clear').addEventListener('click', function () { text.value = ''; sent = ''; text.focus(); });
-
-  function sendUrl() {
-    var u = $('url'), v = u.value.trim(); if (!v) return;
-    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-    call('/api/open', { url: v }).then(function () { u.value = ''; u.blur(); note('Opened on the TV'); }).catch(fail);
+  // What is in the box can also be searched for. A pasted link is not typed: it is shown, to be opened on the TV.
+  var link = '';
+  function offer() {
+    var v = text.value.trim(), words = !link && v.length > 1;
+    $('offer').classList.toggle('hidden', !link && !words); $('typeHint').classList.toggle('hidden', !!link || words);
+    $('link').classList.toggle('hidden', !link); $('linkGo').classList.toggle('hidden', !link); $('findWeb').classList.toggle('hidden', !words); $('steer').classList.toggle('hidden', !!link);
+    if (words) $('findWeb').lastChild.textContent = 'Search the web for \u201c' + v + '\u201d';
+    if (!link) return;
+    var id = (link.match(/^https?:\/\/(?:(?:www|m|music)\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})/) || [])[1], img = $('linkImg');
+    $('linkKind').textContent = id ? 'YouTube video' : link.replace(/^https?:\/\/(www\.)?/, '').split(/[\/?#]/)[0]; $('linkText').textContent = link.replace(/^https?:\/\/(www\.)?/, '');
+    img.classList.add('hidden'); if (id) { img.onload = function () { img.classList.remove('hidden'); }; img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
+    $('linkGo').textContent = id ? 'Play on the TV' : 'Open on the TV';
   }
-  $('urlGo').addEventListener('click', sendUrl);
-  $('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendUrl(); });
+  function hold1(v) { link = v; text.value = v; sent = ''; text.blur(); offer(); }
+  function drop1() { link = ''; text.value = ''; sent = ''; offer(); }
+  function openOn(url) { tap(); call('/api/open', { url: url }).then(function () { drop1(); note('It is on the TV'); soonNow(); }).catch(fail); }
+  $('linkGo').addEventListener('click', function () { openOn(link); });
+  $('findWeb').addEventListener('click', function () { openOn('https://duckduckgo.com/?q=' + encodeURIComponent(text.value.trim())); });
+  document.addEventListener('paste', function (e) {
+    var at = e.target; if (at.tagName === 'INPUT' && at !== text) return;
+    var v = (e.clipboardData && e.clipboardData.getData('text') || '').trim();
+    if (text.value && !link || !/^https?:\/\/\S+$/i.test(v)) return;
+    e.preventDefault(); if (!onTyping()) tab(1); hold1(v);
+  });
+  function enter() { tap(); if (link) { openOn(link); return; } put({ k: 'enter', keep: true }); text.value = ''; sent = ''; offer(); }
+  text.addEventListener('input', function () { if (link) { drop1(); return; } sync(); offer(); });
+  text.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); enter(); }
+    else if (e.key === 'Backspace' && !text.value) put({ k: 'delete', keep: true });
+  });
+  $('enter').addEventListener('click', enter);
+  // Delete takes the last letter off the TV and off the box here, so the two stay the same.
+  (function () {
+    var first, again;
+    function one() { tap(); var v = Array.from(text.value).slice(0, -1).join(''); if (link) { drop1(); return; } put({ k: 'delete', keep: true }); sent = text.value = v; offer(); }
+    function stop() { clearTimeout(first); clearInterval(again); }
+    button($('erase'), function () { stop(); one(); first = setTimeout(function () { again = setInterval(one, 90); }, HOLD); }, stop);
+    window.addEventListener('blur', stop);
+  })();
 
-  var shownApps = '';
+  function tile(a) {
+    var b = document.createElement('button'); b.className = 'app'; b.setAttribute('aria-label', a.name);
+    var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+    img.src = '/api/picture?id=' + encodeURIComponent(a.id);
+    img.onerror = function () { img.remove(); };
+    var label = document.createElement('span'); label.textContent = a.name;
+    b.appendChild(img); b.appendChild(label);
+    var kept = false, timer;
+    b.addEventListener('pointerdown', function () { kept = false; timer = setTimeout(function () { kept = true; tap(22); card(a, true); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, function () { clearTimeout(timer); }); });
+    b.addEventListener('click', function () { if (kept) return; tap(); call('/api/launch', { id: a.id }).then(function () { tab(0); soonNow(); }).catch(fail); });
+    return b;
+  }
+  var shownApps = '', loadTimer;
   function load() {
+    clearTimeout(loadTimer);
     return call('/api/state').then(function (s) {
       show(false);
       $('name').textContent = s.name || 'TV';
-      proof = s.shortcut || '';
-      drawSleep(s.sleep || 0); shortcut(s.apps); handOver(); pollNow(); frame();
+      proof = s.shortcut || ''; sendKey = s.send || '';
+      drawAssist(); if (askWaiting() && askWaiting().id) askLook(askWaiting());
+      drawSleep(s.sleep || 0); shortcut(s.apps); handOver(); pollNow(); live();
       var key = JSON.stringify(s.apps || []); if (key === shownApps) return; shownApps = key;
-      var view = $('appsView'); view.textContent = '';
-      function group(title, list) {
-        if (!list.length) return;
-        if (title) { var h = document.createElement('h3'); h.textContent = title; view.appendChild(h); }
-        var grid = document.createElement('div'); grid.className = 'grid';
-        list.forEach(function (a) {
-          var b = document.createElement('button'); b.className = 'app'; b.setAttribute('aria-label', a.name);
-          var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.draggable = false;
-          img.src = '/api/picture?id=' + encodeURIComponent(a.id);
-          img.onerror = function () { img.remove(); };
-          var label = document.createElement('span'); label.textContent = a.name;
-          b.appendChild(img); b.appendChild(label);
-          var held = false, holdTimer;
-          b.addEventListener('pointerdown', function () { held = false; holdTimer = setTimeout(function () { held = true; tap(); location.href = '/?k=' + proof + '&app=' + encodeURIComponent(a.id); }, 650); });
-          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, function () { clearTimeout(holdTimer); }); });
-          b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-          b.addEventListener('click', function () { if (held) return; tap(); call('/api/launch', { id: a.id }).then(function () { tabs[0].click(); }).catch(fail); });
-          grid.appendChild(b);
-        });
-        view.appendChild(grid);
-      }
-      var all = s.apps || [], favorites = all.filter(function (a) { return a.favorite; }), rest = all.filter(function (a) { return !a.favorite; });
-      group(favorites.length ? 'Favorites' : '', favorites);
-      group(favorites.length ? 'More apps' : '', rest);
-      var more = document.createElement('div'); more.id = 'more'; view.appendChild(more);
-      var end = document.createElement('div'); end.className = 'pad-bottom'; view.appendChild(end);
-      shownStore = ''; store();
-    }).catch(fail).then(store);
+      var all = s.apps || [], favorites = all.filter(function (a) { return a.favorite; });
+      mine = all; drawApps();
+      var quick = $('quick'); quick.textContent = '';
+      (favorites.length ? favorites : all).slice(0, 8).forEach(function (a) { quick.appendChild(tile(a)); });
+      drawNow(); shownStore = '';
+    }).catch(function (e) {
+      fail(e);
+      if (e.lost) { if ($('pair').classList.contains('hidden')) show(false); loadTimer = setTimeout(load, 3000); }
+    }).then(function () { if ($('appsView').classList.contains('on')) store(); });
   }
 
-  // Get more apps: the TV downloads and installs them without leaving what is on screen.
-  var shownStore = '', storeTimer;
+  // Apps. What is on the TV opens at a press; what is not waits on shelves, and the TV fetches it without leaving
+  // what is on its screen.
+  var mine = [], shop = [], shelves = [], getting = false, shownStore = '', storeTimer, wasBusy = false, open1 = null, sure = false;
+  function make(tag, cls, words) { var e = document.createElement(tag); if (cls) e.className = cls; if (words) e.textContent = words; return e; }
+  function picture(a) {
+    var p = make('div', 'pic', a.name.charAt(0)), img = make('img'); img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+    img.src = '/api/icon?id=' + encodeURIComponent(a.id); img.onerror = function () { img.remove(); }; p.appendChild(img);
+    if (a.state) p.appendChild(make('i', '', a.progress >= 0 && a.state === 'Downloading' ? a.progress + '%' : '\u2026'));
+    return p;
+  }
+  function offered(a) {
+    var b = make('button', 'want'); b.setAttribute('aria-label', a.name); b.appendChild(picture(a)); b.appendChild(make('span', '', a.name));
+    b.addEventListener('click', function () { tap(); card(a); }); return b;
+  }
+  (function () {
+    var view = $('appsView'), line = make('div', 'seek1'), find = make('input'), pick = make('div', 'pick'), body = make('div'); body.id = 'appsBody';
+    find.id = 'appFind'; find.type = 'text'; find.placeholder = 'Find an app'; find.setAttribute('aria-label', 'Find an app'); find.autocomplete = 'off'; find.setAttribute('autocorrect', 'off'); find.enterKeyHint = 'done';
+    find.addEventListener('input', drawApps); find.addEventListener('keydown', function (e) { if (e.key === 'Enter') find.blur(); });
+    ['On the TV', 'Get apps'].forEach(function (n, i) { var b = make('button', '', n); b.setAttribute('aria-pressed', i === 0); b.addEventListener('click', function () { tap(); getting = i === 1; view.scrollTop = 0; drawApps(); }); pick.appendChild(b); });
+    line.appendChild(find); view.appendChild(line); view.appendChild(pick); view.appendChild(body);
+    $('shade').addEventListener('click', shut);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+  })();
+  function drawApps() {
+    var body = $('appsBody'), pick = document.querySelector('.pick'), typed = $('appFind').value.trim().toLowerCase(), rows = {};
+    document.querySelectorAll('.shelf[data-n]').forEach(function (s) { rows[s.dataset.n] = s.scrollLeft; });
+    pick.classList.toggle('hidden', !!typed); Array.prototype.forEach.call(pick.children, function (b, i) { b.setAttribute('aria-pressed', (i === 1) === getting); });
+    body.textContent = '';
+    function like(a) { return !typed || (a.name + ' ' + (a.blurb || '')).toLowerCase().indexOf(typed) >= 0; }
+    function group(title, list) {
+      if (!list.length) return; if (title) body.appendChild(make('h3', '', title));
+      var grid = make('div', 'grid'); list.forEach(function (a) { grid.appendChild(tile(a)); }); body.appendChild(grid);
+    }
+    function shelf(title, list, all) {
+      if (!list.length) return; body.appendChild(make('h3', '', title));
+      var row = make('div', 'shelf' + (all ? ' all' : '')); row.dataset.n = title; list.forEach(function (a) { row.appendChild(offered(a)); }); body.appendChild(row); row.scrollLeft = rows[title] || 0;
+    }
+    var have = mine.filter(like), more = shop.filter(function (a) { return (!a.installed || a.state || a.error) && like(a); });
+    if (typed) {
+      group('On the TV', have); shelf('Get it', more, true);
+      if (!have.length && !more.length) body.appendChild(make('p', '', 'Nothing by that name.'));
+    } else if (!getting) {
+      var fav = have.filter(function (a) { return a.favorite; });
+      group(fav.length ? 'Favorites' : '', fav); group(fav.length ? 'Everything else' : '', have.filter(function (a) { return !a.favorite; }));
+      if (have.length) body.appendChild(make('p', '', 'Hold an app for more.'));
+    } else {
+      shelf('On their way', more.filter(function (a) { return a.state; }), true);
+      shelves.forEach(function (n) { shelf(n, more.filter(function (a) { return a.shelf === n && !a.state; })); });
+    }
+    body.appendChild(make('div', 'pad-bottom'));
+  }
+  function shut() { document.body.classList.remove('card'); open1 = null; }
+  /** One app up close: get it, or, for one on the TV, open, pin or remove it. */
+  function card(a, own) {
+    open1 = { id: a.id, own: own }; sure = false; drawCard(a); document.body.classList.add('card');
+  }
+  function drawCard(a) {
+    var c = $('card'), who = make('div', 'who'), words = make('div'), own = open1.own; c.textContent = '';
+    words.appendChild(make('b', '', a.name));
+    var small = make('small', a.error ? 'bad' : '', a.error || (own ? '' : a.blurb + (a.mb ? '. ' + a.mb + ' MB' : ''))); if (small.textContent) words.appendChild(small);
+    var pic = picture(a); if (own) { var img = pic.querySelector('img'); if (img) img.src = '/api/picture?id=' + encodeURIComponent(a.id); }
+    who.appendChild(pic); who.appendChild(words); c.appendChild(who);
+    function go(name, first, act) { var b = make('button', 'go' + (first ? ' first' : ''), name); b.addEventListener('click', function () { tap(); act(b); }); c.appendChild(b); return b; }
+    function start() { shut(); call('/api/launch', { id: a.id }).then(function () { tab(0); soonNow(); }).catch(fail); }
+    if (own || (a.installed && !a.state)) {
+      go('Open on the TV', true, start);
+      if (own) {
+        go('Add to this phone\u2019s Home Screen', false, function () { location.href = '/?k=' + proof + '&app=' + encodeURIComponent(a.id); });
+        if (a.mine) go(sure ? 'Yes, remove ' + a.name : 'Remove from the TV', false, function (b) {
+          if (!sure) { sure = true; drawCard(a); return; }
+          b.disabled = true; b.textContent = 'Removing';
+          call('/api/remove', { id: a.id }).then(function () { shut(); note(a.name + ' was removed'); shownApps = ''; load(); }).catch(function (e) { fail(e); shut(); });
+        });
+      }
+    } else if (a.state) {
+      var b = go(a.state === 'Downloading' && a.progress >= 0 ? 'Downloading ' + a.progress + '%' : a.state, false, function () {}); b.disabled = true;
+      if (a.state === 'Downloading' && a.progress >= 0) { var bar = make('em'); bar.style.width = a.progress + '%'; b.appendChild(bar); }
+    } else if (a.store) {
+      go('Show it in the TV\u2019s app store', true, function () { call('/api/install', { id: a.id }).then(function () { shut(); tab(0); note('Press OK on Install'); }).catch(fail); });
+    } else go(a.error ? 'Try again' : 'Put it on the TV', true, function (b) {
+      b.disabled = true; b.textContent = 'Starting';
+      call('/api/install', { id: a.id }).then(function () { wasBusy = true; shownStore = ''; store(); }).catch(function (e) { fail(e); drawCard(a); });
+    });
+    go('Close', false, shut);
+  }
   function store() {
-    var more = $('more'); if (!more) return;
     clearTimeout(storeTimer);
     return call('/api/store').then(function (s) {
-      var list = (s.apps || []).filter(function (a) { return !a.installed || a.state || a.error; });
-      var busy = list.some(function (a) { return a.state; });
+      var before = shop; shop = s.apps || []; shelves = s.shelves || [];
+      var busy = shop.some(function (a) { return a.state; });
       if (busy || wasBusy) storeTimer = setTimeout(function () { if (wasBusy && !busy) { shownApps = ''; load(); } else store(); }, 1000);
       wasBusy = busy;
-      var key = JSON.stringify(list); if (key === shownStore) return; shownStore = key;
-      more.textContent = '';
-      if (!list.length) return;
-      var h = document.createElement('h3'); h.textContent = 'Get more apps'; h.style.marginTop = '22px'; more.appendChild(h);
-      list.forEach(function (a) {
-        var row = document.createElement('div'); row.className = 'get';
-        var text = document.createElement('div'), name = document.createElement('b'), blurb = document.createElement('small');
-        name.textContent = a.name; blurb.textContent = a.error || a.blurb; if (a.error) blurb.className = 'bad';
-        text.appendChild(name); text.appendChild(blurb);
-        var b = document.createElement('button');
-        if (a.state) { b.disabled = true; b.textContent = a.state === 'Downloading' && a.progress >= 0 ? a.progress + '%' : a.state; }
-        else { b.textContent = a.error ? 'Retry' : 'Get';
-          b.addEventListener('click', function () { tap(); b.disabled = true; b.textContent = 'Starting'; call('/api/install', { id: a.id }).then(function () { wasBusy = true; shownStore = ''; store(); }).catch(function (e) { fail(e); shownStore = ''; store(); }); }); }
-        row.appendChild(text); row.appendChild(b); more.appendChild(row);
-      });
+      var key = JSON.stringify(shop); if (key === shownStore) return; shownStore = key;
+      shop.forEach(function (a) { var b = before.filter(function (x) { return x.id === a.id; })[0]; if (b && b.state && !a.state && !a.error && a.installed) note(a.name + ' is on the TV'); });
+      drawApps();
+      if (open1 && !open1.own) { var now = shop.filter(function (a) { return a.id === open1.id; })[0]; if (now) drawCard(now); }
     }).catch(function () {});
   }
-  var wasBusy = false;
 
   // Pairing: six boxes, sent the moment the sixth digit lands.
   var code = $('code'), boxes = Array.prototype.slice.call(document.querySelectorAll('#boxes b'));
@@ -743,21 +1476,21 @@
     boxes.forEach(function (b, i) { b.textContent = v[i] || ''; b.classList.toggle('now', i === v.length); });
     return v;
   }
-  code.addEventListener('input', function () {
+  function sendCode() {
     var v = drawCode(); if (v.length !== 6) return;
     call('/api/pair', { code: v }).then(function () { code.value = ''; drawCode(); code.blur(); load(); }).catch(function (e) {
       code.value = ''; drawCode(); $('boxes').classList.add('wrong'); setTimeout(function () { $('boxes').classList.remove('wrong'); }, 450); fail(e);
     });
-  });
+  }
+  code.addEventListener('input', sendCode);
   drawCode();
 
-  // A computer's keyboard works as a remote too, when no text box has the cursor.
-  var KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'back', ' ': 'play' };
-  document.addEventListener('keydown', function (e) {
-    if (e.target.tagName === 'INPUT' || $('app').classList.contains('hidden')) return;
-    var k = KEYS[e.key]; if (k) { e.preventDefault(); press(k); }
+  document.addEventListener('visibilitychange', function () {
+    live();
+    if (document.hidden) { letGo(); return; }
+    newLane();
+    if (!$('app').classList.contains('hidden')) load();
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').classList.contains('hidden')) { load(); pollNow(); frame(); } });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   load();

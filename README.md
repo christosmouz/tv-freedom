@@ -8,13 +8,11 @@ Every clean-up is a ten-minute trial. A timer runs on the TV itself, and unless 
 
 ![The tv-freedom home screen: a greeting, the clock, a row of favorites and the rest of the apps](docs/screenshots/home.png)
 
-| Every clean-up is a trial | You choose what goes |
+| See what watches you | Know what changes before it does |
 |---|---|
-| ![The trial: keep it this way, with ten minutes left](docs/screenshots/trial.png) | ![Clean up this TV, listing what would be turned off](docs/screenshots/cleanup.png) |
+| ![Lock down this TV, listing what is closed and what is open](docs/screenshots/lockdown.png) | ![What it does and what may stop working, with Do it and Not now](docs/screenshots/review.png) |
 
-| One-press installs | Your favorites, your order |
-|---|---|
-| ![Get apps](docs/screenshots/apps.png) | ![Your apps](docs/screenshots/yourapps.png) |
+![Get apps: categories on the left, apps with their icons and sizes on the right](docs/screenshots/apps.png)
 
 ## Features
 
@@ -23,56 +21,62 @@ Every clean-up is a ten-minute trial. A timer runs on the TV itself, and unless 
 - The Home button on your remote opens it.
 - Input switcher, weather, five looks, and a screensaver with media controls.
 
+**Lock down this TV**
+- One page that shows what watches and reports on this TV, what is closed and what is still open.
+- One press closes what can be closed. You see what it does and what may stop working first.
+- One press puts it all back.
+- It covers content recognition (ACR), usage reporting, ads and trackers, updates, and which apps may use the microphone.
+- What the app cannot check, it says it cannot check.
+
 **Clean-up**
 - Turns off the preinstalled apps that advertise, track what you watch, or report home.
-- Runs on the TV, with no computer.
 - A ten-minute trial every time, undone by the TV itself unless you keep it.
-- 357 known packages across Sony, Xiaomi, Philips, Hisense, Skyworth, Sharp, Panasonic, Fire TV and more.
+- Knows 327 packages it can turn off, across Sony, Xiaomi, Philips, Hisense, Skyworth, Sharp, Panasonic, Fire TV and more.
 
 **Privacy**
-- Block ads and trackers for the whole TV with one switch (Private DNS).
+- Block ads and trackers for the whole TV with one switch (Private DNS). If your network does it already, the app says so and leaves it alone.
 - Cut any app off from the internet entirely.
 - Start WireGuard with the TV, so the tunnel is up the moment it turns on (`tvf vpn`).
 - `tvf audit` shows which apps upload data, how much, and which can use the microphone.
 
+**Apps**
+- One press installs an app straight from its makers, checked against the maker's signature.
+- Browse by category, or search. The open-source TV apps on F-Droid are in the same place.
+- Add your own sources: an F-Droid repository, or a project on GitHub, GitLab or Codeberg. You see who signs an app before it installs.
+
 **Phone remote**
 
-<img src="docs/screenshots/remote-phone.png" alt="The phone remote, with the TV's screen mirrored at the top" width="240" align="right">
+A web page the TV serves. Scan the square on the TV and it opens. Nothing to install on the phone.
 
-- A web page the TV serves. Open the address, type the code, done. Nothing to install on the phone.
-- Mirror the TV's screen on your phone (works, still being tuned).
-- Touch pad, volume, playback and power.
-- Type on the TV from your phone's keyboard.
-- Send a link, a photo or a video to the screen.
-- Launch apps and install new ones.
+<p>
+<img src="docs/screenshots/remote-phone.png" alt="The phone remote: what is playing, a direction pad and the main buttons" width="260">
+<img src="docs/screenshots/remote-apps.png" alt="The app shelves on the phone remote" width="260">
+</p>
 
-**Apps**
-- One press installs an app straight from its makers.
-- Each download is checked against the maker's signature before it installs.
-- Open-source TV apps from F-Droid are searchable in the same place.
+- A direction pad: tap for one step, hold to run, swipe to move.
+- A touch pad with a real pointer, for web pages and apps made for a mouse.
+- See the TV's screen live, and type on the TV from your phone's keyboard in any language.
+- What is playing, with seek, volume, a sleep timer and power.
+- Open, find, install and remove apps without changing what is on the screen.
+- Send a link, a photo or a video to the TV. On an iPhone, Send to TV can sit in the Share menu.
 
-**Voice**
-- The microphone button opens tv-freedom, not Google Assistant.
-- It sends what you say to an assistant you run yourself, and that assistant can drive the TV. Details in [core/README.md](core/README.md).
+**If you run your own things**
+- **Your services** opens what you host at home, such as Jellyfin, Immich or Home Assistant, in its app or in a browser. It is empty until you add something.
+- **Your assistant** connects an AI agent you run yourself. The microphone button then opens it, it can answer in its own voice, and it can drive the TV. None is built in. Details in [core/README.md](core/README.md#voice).
 
-<br clear="right">
-
-![Pairing a phone: the TV shows an address and a six-digit code](docs/screenshots/pair.png)
+Nothing here needs a server, a router setting or an account. There is no analytics. [What leaves the TV](core/README.md#what-leaves-the-tv) lists every connection the app makes.
 
 ## Install
 
 ### On the TV
 
 1. Get `tv-freedom-<version>.apk` from [Releases](../../releases) onto the TV and install it. A USB stick and a file manager work, and so does any downloader app.
-2. Open tv-freedom and follow setup. It takes about a minute.
-3. On the last step choose **Switch it on from this TV**. This hands the Home button and the microphone button to tv-freedom, and needs the TV's debugging switch once:
-   - Settings, System, About: press OK on "Android TV OS build" seven times.
-   - Developer options: switch on USB debugging (some brands call it network debugging).
-   - Back in tv-freedom press Switch on, tick Always allow, then Allow.
+2. Open tv-freedom and follow setup. Every page can be skipped.
+3. On **Take control of this TV**, setup walks you through three steps, once: open the TV's hidden developer options, turn on USB debugging (some brands call it network debugging), and choose Always allow. This is what lets tv-freedom use the Home button and turn apps off.
 
-Clean-up is under Settings, Privacy, Clean up this TV.
+Lock down and Clean up are under Settings, Privacy.
 
-To go back: Clean up this TV, Put everything back, then uninstall tv-freedom.
+To go back: open Lock down this TV, press Put everything back, then uninstall tv-freedom.
 
 ### From a computer
 
@@ -94,7 +98,8 @@ More in [installer/README.md](installer/README.md).
 
 ## Known limits
 
-- Tested mostly on the Google TV emulator and on one real TV.
+- Tested mostly on the Google TV emulator and on one real TV. The one-press lock down has only been run in full on the emulator.
+- Content recognition is often built into the TV itself. The app shows what it can close and never promises that all of it is gone. [How it works](docs/blocking.md).
 - Setup and the phone remote need the TV's network debugging. TVs that only offer the newer paired "Wireless debugging" are not covered yet.
 - The phone remote is plain HTTP. Use it on a network you trust.
 - The catalog is built from lists other owners published, which is why every run is a trial.

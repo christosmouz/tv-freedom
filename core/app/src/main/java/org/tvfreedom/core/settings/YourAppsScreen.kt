@@ -1,19 +1,19 @@
 package org.tvfreedom.core.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,13 +29,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import org.tvfreedom.core.data.Prefs
+import org.tvfreedom.core.home.AppTile
+import org.tvfreedom.core.home.CheckBadge
 import org.tvfreedom.core.home.TvApp
-import org.tvfreedom.core.setup.FavoritesPicker
 import org.tvfreedom.core.ui.ControlHeight
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.PageSwitch
 import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.ease
+import org.tvfreedom.core.ui.fadeEdges
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 
@@ -71,16 +73,11 @@ fun YourAppsScreen(apps: List<TvApp>, prefs: Prefs, onUninstall: (TvApp) -> Unit
                     Tab(j.title, chosen = j == job, modifier = Modifier.focusRequester(tabs.getValue(j))) { job = j }
                 }
             }
-            AnimatedContent(
-                targetState = job,
-                transitionSpec = { fadeIn(ease(Tokens.Motion.StandardMs, 40)) togetherWith fadeOut(ease(Tokens.Motion.FastMs)) },
-                modifier = Modifier.weight(1f),
-                label = "job",
-            ) { current ->
+            PageSwitch(job, Modifier.weight(1f)) { current ->
                 when (current) {
-                    Job.Favorites -> FavoritesPicker(visible, prefs.favorites, { prefs.toggleFavorite(it.packageName) }, focusFirst = false)
-                    Job.Hide -> FavoritesPicker(apps, prefs.hidden.toList(), { prefs.toggleHidden(it.packageName) }, focusFirst = false)
-                    Job.Uninstall -> FavoritesPicker(removable, emptyList(), onUninstall, focusFirst = false)
+                    Job.Favorites -> AppPicker(visible, prefs.favorites, { prefs.toggleFavorite(it.packageName) })
+                    Job.Hide -> AppPicker(apps, prefs.hidden.toList(), { prefs.toggleHidden(it.packageName) })
+                    Job.Uninstall -> AppPicker(removable, emptyList(), onUninstall)
                 }
             }
         }
@@ -108,6 +105,31 @@ private fun Tab(title: String, chosen: Boolean, modifier: Modifier, onChoose: ()
                 else -> Tokens.Colors.LabelSecondary
             }
             Text(title, style = Tokens.Type.Headline.style(color), maxLines = 1)
+        }
+    }
+}
+
+/** Grid of every app; a tick marks the ones that are chosen. */
+@Composable
+private fun AppPicker(
+    apps: List<TvApp>,
+    selected: List<String>,
+    onToggle: (TvApp) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(5),
+        modifier = modifier.fillMaxWidth().fadeEdges(top = Tokens.Space.M, bottom = Tokens.Space.L),
+        contentPadding = PaddingValues(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.L),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.M),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.M),
+    ) {
+        items(apps, key = { it.packageName }) { app ->
+            AppTile(
+                app = app,
+                onClick = { onToggle(app) },
+                badge = { if (app.packageName in selected) CheckBadge() },
+            )
         }
     }
 }

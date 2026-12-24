@@ -90,6 +90,29 @@ class KeyTest {
 
     @Test fun `only names of the home network open the remote`() {
         listOf("192.168.1.20:8770", "tv.local", "remote.home", "tv", "[fe80::1]:8770", "localhost:8770").forEach { assertTrue(it, RemoteServer.homeName(it)) }
-        listOf("example.com", "evil.example.com:8770", "192.168.1.20.example.com").forEach { assertFalse(it, RemoteServer.homeName(it)) }
+        listOf("example.com", "tv.example.org", "evil.example.com:8770", "192.168.1.20.example.com").forEach { assertFalse(it, RemoteServer.homeName(it)) }
+    }
+
+    @Test fun `a name of the owner's own opens the remote once it is set, and nothing near it does`() {
+        RemoteServer.ownName = "tv.example.org"
+        try {
+            listOf("tv.example.org", "TV.example.org:443").forEach { assertTrue(it, RemoteServer.homeName(it)) }
+            listOf("example.org", "evil.tv.example.org", "tv.example.org.example.com", "tv2.example.org").forEach { assertFalse(it, RemoteServer.homeName(it)) }
+        } finally {
+            RemoteServer.ownName = ""
+        }
+    }
+
+    /** Android 13 and before: the newer class is not there. */
+    object Works { @JvmStatic fun getInstance(): Any = this }
+
+    /** Android 14 and later: the older class is there, and stops whoever asks from outside an app. */
+    object Stops { @JvmStatic fun getInstance(): Any = throw NullPointerException() }
+
+    @Test fun `keys are pressed through whichever class answers`() {
+        assertEquals(Works, firstToAnswer(listOf("org.tvfreedom.NotHere", Works::class.java.name)))
+        assertEquals(Works, firstToAnswer(listOf(Works::class.java.name, Stops::class.java.name)))
+        assertEquals(Works, firstToAnswer(listOf(Stops::class.java.name, Works::class.java.name)))
+        assertTrue(runCatching { firstToAnswer(listOf(Stops::class.java.name)) }.isFailure)
     }
 }

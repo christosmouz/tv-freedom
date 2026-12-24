@@ -27,8 +27,8 @@ class Injector {
     companion object {
         @JvmStatic
         fun main(args: Array<String>) {
-            val manager = Class.forName("android.hardware.input.InputManager")
-            val instance = manager.getDeclaredMethod("getInstance").invoke(null)
+            val instance = firstToAnswer(INPUT)
+            val manager = instance.javaClass
             val inject = manager.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
             // Its own way in is a little longer than the one for injected events, so nothing may follow it too closely.
             var plugged: VirtualRemote? = null
@@ -105,6 +105,14 @@ class Injector {
         }
     }
 }
+
+/** From Android 14 on the older of the two only answers inside an app, and this runs outside of any. */
+private val INPUT = listOf("android.hardware.input.InputManagerGlobal", "android.hardware.input.InputManager")
+
+/** The one instance of the first of these classes that this Android has and that gives it. */
+internal fun firstToAnswer(classes: List<String>): Any =
+    classes.firstNotNullOfOrNull { runCatching { Class.forName(it).getMethod("getInstance").invoke(null) }.getOrNull() }
+        ?: error("none of $classes is there")
 
 /** The TV's clipboard, as the debugging shell reaches it. The calls take different extras on each Android version. */
 private object Clipboard {

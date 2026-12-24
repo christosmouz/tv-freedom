@@ -50,21 +50,24 @@ object Looks {
     val Forest = Look("forest", "Forest", Color(0xFF06150E), Color(0xFF1FAE5B), Color(0xFF0E8F86), Color(0xFF6FA516), Color(0xFFD9A514))
     val Graphite = Look("graphite", "Graphite", Color(0xFF0B0C10), Color(0xFF4B5568), Color(0xFF2B3140), Color(0xFF232733), Color(0xFF3A4152))
 
-    val all = listOf(Aurora, Sunset, Ocean, Forest, Graphite)
+    val Dune = Look("dune", "Dune", Color(0xFF17110C), Color(0xFFB08968), Color(0xFF8F5A44), Color(0xFF7A6A4F), Color(0xFFD4A373))
+
+    val all = listOf(Aurora, Sunset, Ocean, Forest, Graphite, Dune)
     fun byId(id: String): Look = all.firstOrNull { it.id == id } ?: Aurora
 }
 
 /**
  * The page background, with everything that belongs to it: the look, a [glow]
- * in some colour rising from the bottom, and a [dim] over the whole.
+ * in some colour rising from the bottom, a [dim] over the whole, and the [veil]
+ * a page lays over it, see [Pages].
  *
  * All of it is soft, so it is put together at a quarter of the screen's size
  * and only when something in it changes. The screen itself is then filled once
  * per frame, with one opaque picture, however much is going on in it.
- * [glow] is read while drawing. Looks cross-fade when the choice changes.
+ * [glow] and [veil] are read while drawing. Looks cross-fade when the choice changes.
  */
 @Composable
-fun Backdrop(look: Look, glow: () -> Color = { Color.Transparent }, dim: Float = 0f, content: @Composable BoxScope.() -> Unit) {
+fun Backdrop(look: Look, glow: () -> Color = { Color.Transparent }, dim: Float = 0f, veil: () -> Color = { Color.Transparent }, content: @Composable BoxScope.() -> Unit) {
     val image = remember(look) { renderLook(look) }
     val last = remember { arrayOf(image) }
     // Starts over at 0 when the look changes, with the one before it underneath.
@@ -77,6 +80,7 @@ fun Backdrop(look: Look, glow: () -> Color = { Color.Transparent }, dim: Float =
             Modifier.fillMaxSize().drawWithCache {
                 val t = shown.value
                 val c = glow()
+                val over = veil()
                 small.compositingStrategy = CompositingStrategy.Offscreen
                 small.blendMode = BlendMode.Src // opaque: nothing under it needs to be read back
                 small.record(Density(1f), LayoutDirection.Ltr, IntSize(RENDER_W, RENDER_H)) {
@@ -84,6 +88,7 @@ fun Backdrop(look: Look, glow: () -> Color = { Color.Transparent }, dim: Float =
                     drawImage(image, alpha = t)
                     if (c.alpha > 0f) glow(c)
                     if (dim > 0f) drawRect(Color.Black, alpha = dim)
+                    if (over.alpha > 0f) drawRect(over)
                 }
                 onDrawBehind {
                     scale(size.width / RENDER_W, size.height / RENDER_H, Offset.Zero) { drawLayer(small) }
@@ -134,17 +139,24 @@ private fun renderLook(look: Look): ImageBitmap = rendered.getOrPut(look.id) {
 private const val RENDER_W = 480
 private const val RENDER_H = 270
 
+/** One soft pool of colour. Where and how wide in parts of the screen: [x] and [radius] of its width, [y] of its height. */
+internal class Pool(val color: Color, val x: Float, val y: Float, val radius: Float, val strength: Float)
+
+internal fun poolsOf(look: Look) = listOf(
+    Pool(look.topLeft, 0.05f, -0.10f, 0.70f, 0.80f),
+    Pool(look.topRight, 1.00f, 0.05f, 0.60f, 0.70f),
+    Pool(look.bottomLeft, 0.10f, 1.15f, 0.60f, 0.55f),
+    Pool(look.bottomRight, 0.95f, 1.10f, 0.55f, 0.50f),
+)
+
+/** How much darker the bottom edge gets. */
+internal const val SETTLE = 0.38f
+
 private fun DrawScope.drawLook(look: Look) {
-    val (base, tl, tr, bl, br) = listOf(look.base, look.topLeft, look.topRight, look.bottomLeft, look.bottomRight)
-    val w = size.width
-    val h = size.height
-    drawRect(base)
-    pool(tl, Offset(w * 0.05f, -h * 0.10f), w * 0.70f, 0.80f)
-    pool(tr, Offset(w * 1.00f, h * 0.05f), w * 0.60f, 0.70f)
-    pool(bl, Offset(w * 0.10f, h * 1.15f), w * 0.60f, 0.55f)
-    pool(br, Offset(w * 0.95f, h * 1.10f), w * 0.55f, 0.50f)
+    drawRect(look.base)
+    for (p in poolsOf(look)) pool(p.color, Offset(size.width * p.x, size.height * p.y), size.width * p.radius, p.strength)
     // Settle the lower half so tiles and labels sit on calmer ground.
-    drawRect(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.38f)))
+    drawRect(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = SETTLE)))
 }
 
 private fun DrawScope.pool(color: Color, center: Offset, radius: Float, strength: Float) {

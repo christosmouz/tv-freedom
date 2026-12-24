@@ -52,7 +52,7 @@ object RemoteMedia {
             .put("artist", m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "")
             .put("app", app).put("playing", playing)
             .put("position", if (sure) position.coerceAtLeast(0) else 0).put("duration", if (sure) duration else 0).put("seek", seek && sure)
-            .put("art", art(m) != null)
+            .put("art", art(m)?.let(::mark) ?: false)
             .also { o ->
                 val id = youtube(c.packageName, m)
                     ?: if (watch && c.packageName in YOUTUBE_APPS) find(title, m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "", duration) else null
@@ -130,12 +130,20 @@ object RemoteMedia {
         return texts.firstOrNull { BARE.matches(it) }
     }
 
+    /** Tells one picture from another. The title cannot: some players name the next film first and bring its picture later. */
+    private fun mark(image: Bitmap): String = runCatching {
+        val soft = if (image.config == Bitmap.Config.HARDWARE) image.copy(Bitmap.Config.ARGB_8888, false) else image
+        var sum = soft.width * 31 + soft.height
+        for (y in 0 until 16) for (x in 0 until 16) sum = sum * 31 + soft.getPixel(x * soft.width / 16, y * soft.height / 16)
+        Integer.toHexString(sum)
+    }.getOrDefault("${image.width}x${image.height}")
+
     @Synchronized
     fun picture(context: Context): ByteArray? {
         val m = controller(context)?.metadata ?: return null
-        val key = title(m) + "|" + m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-        if (key == artKey) return artBytes
         val image = art(m) ?: return null
+        val key = mark(image)
+        if (key == artKey) return artBytes
         val small = if (image.width > 480) Bitmap.createScaledBitmap(image, 480, image.height * 480 / image.width, true) else image
         val out = ByteArrayOutputStream()
         small.copy(Bitmap.Config.ARGB_8888, false).compress(Bitmap.CompressFormat.JPEG, 85, out)
@@ -212,7 +220,7 @@ object SleepTimer {
     @Volatile private var at = 0L
     private val off = Runnable {
         at = 0
-        RemoteInput.key(223) // the remote's Sleep key
+        Standby.sleep()
     }
 
     /** Seconds left, or 0 when no timer runs. */

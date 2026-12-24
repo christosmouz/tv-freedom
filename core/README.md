@@ -21,12 +21,13 @@ For installing it, see the [main README](../README.md#install). This page says w
 
 ## Home
 
-The time leads, with a greeting above it and the date and weather below. Then Favorites, then every other app on the TV. TV apps and sideloaded phone apps are listed together, so nothing needs a shortcut app to show up.
+The time leads, with a greeting above it and the date and weather below. Then Favorites, then every other app on the TV. Hold OK on an app to move it, or put them in order on the phone. TV apps and sideloaded phone apps are listed together, so nothing needs a shortcut app to show up.
 
 - **Inputs.** The plug button at the top right lists the TV's sockets (HDMI, AV), the ones with something plugged in first.
-- **Settings.** The gear opens one screen with five headings: Apps, Home screen, Privacy, My own server, Tools.
-- **Looks.** Five backgrounds, 12 or 24 hour clock, apps per row, your name in the greeting.
+- **Settings.** The gear opens one screen with five groups: Appearance, Your apps, What watches you, This TV, Phones and server. A paired phone has the same five.
+- **Looks.** Six backgrounds, settings pages in color, light, dark or by time of day, larger text, 12 or 24 hour clock, apps per row, your name in the greeting.
 - **Home button.** An accessibility service brings tv-freedom up when Home is pressed, on TVs that do not let another app be the home screen.
+- **Other buttons.** The same service opens what you chose under Settings, This TV, Buttons on the remote.
 
 Works with a remote, a mouse and touch.
 
@@ -36,7 +37,7 @@ Works with a remote, a mouse and touch.
 
 - Closed apps people expect on a TV (Netflix, Prime Video, Disney+, Spotify and others) are listed too. Those open their page in the store on the TV.
 - **Search** covers the catalog and the open-source apps F-Droid lists as made for a TV. That list ships inside the app, so typing sends nothing anywhere.
-- **Updates** checks the apps that came from Get apps, twice a day at most, and installs with the same checks. tv-freedom updates itself the same way, from this repository's releases.
+- **Updates** checks the apps that came from Get apps, twice a day at most, and installs with the same checks. tv-freedom checks for itself the same way, and also sees releases marked as pre-release. Versions up to 0.2.1 do not.
 
 **Your sources** adds places the app does not know: an F-Droid repository, or a project on GitHub, GitLab or Codeberg. A repository's list has to be signed with the key you accepted when you added it. The first time you install an app from a source, the TV shows who signs it and asks. From then on only that signer can update it.
 
@@ -44,22 +45,25 @@ Works with a remote, a mouse and touch.
 
 ## Lock down this TV
 
-Settings, Privacy, Lock down this TV reads the TV and shows what is closed, what is open and what it cannot check: content recognition, reporting, updates, debugging, and which apps may use the microphone, install apps or read notifications. The button at the top closes what can be closed, after showing what it does and what may stop working. Put everything back undoes it, and `tvf lockdown undo` does the same from a computer if the app is gone.
+Settings, What watches you, Lock down this TV reads the TV and shows what is closed and what is open: content recognition, reporting, updates, debugging, and which apps may use the microphone, install apps or read notifications. The button at the top closes what can be closed, after showing what it does and what may stop working. Put everything back undoes it, and `tvf lockdown undo` does the same from a computer if the app is gone.
 
 How each part works, and where it stops, is in [docs/blocking.md](../docs/blocking.md#one-page-for-all-of-it).
 
 ## Clean up this TV
 
-Settings, Privacy, Clean up this TV turns off the preinstalled apps that advertise, track or report home. It does what `tvf apply` does, with no computer: the app connects to the TV's own debugging service, Android asks you once, and from then on the app can switch packages off and on.
+Settings, What watches you, Clean up this TV turns off the preinstalled apps that advertise, track or report home. It does what `tvf apply` does, with no computer: the app connects to the TV's own debugging service, Android asks you once, and from then on the app can switch packages off and on.
 
 The rules:
 
 - **Only what the catalog names.** Never the home screen in use, the keyboard, the assistant behind the mic button, or the streaming apps.
 - **Off, never deleted.**
-- **Every run is a ten-minute trial.** A timer on the TV turns everything back on unless you choose Keep.
+- **Every run is a ten-minute trial.** A timer on the TV turns everything back on unless you choose Keep. If the TV restarts in the middle, the trial ends and the app puts everything back once it can reach the debugging service.
+- **Google's home screen goes last, and only with a way back.** The Home button has to open tv-freedom, and the TV has to have let the app in again after a restart without asking. If the app keeps stopping, the TV turns it on again and opens it.
+- **An uninstall brings everything back.** While anything is off, a small loop on the TV notices when tv-freedom is uninstalled and turns on everything on the list. It looks every 20 seconds while Google's home screen is off, and every minute otherwise. The app starts it over the debugging link, so it does not run after a restart until the TV has let the app in, or once debugging is closed.
+- **Google's home screen stays on from Android 14.** Owners report TVs that crash over and over without it.
 - **You can always go back.** Put everything back, or press any app that is off.
 
-"More you can turn off" lists the optional packages (demo modes, manuals, leftovers). Each one is left on unless you pick it.
+"Choose myself" also lists the packages that do something you may use, grouped by what may stop. Each one is left on unless you pick it. "What is off" lists what tv-freedom turned off, with the date, and "Something stopped working" leads from a fault to the likely app. A paired phone can do all of this too.
 
 After a firmware update a TV can switch packages back on. The gear on Home then shows a dot, and the page offers to turn them off again.
 
@@ -77,10 +81,12 @@ It needs the TV's network debugging to be on, in developer options. TVs that onl
 The TV serves a web page on port 8770. Scan the square the TV shows, or open the address and type the six-digit code once.
 
 - **See the TV's screen** on the phone, live. Some TVs keep the video itself out of it: menus and apps show, the film stays black. For YouTube the phone then plays the same video in step.
-- Direction pad: tap for one step, hold to repeat, swipe to move, hold OK for a long press.
-- Touch pad with a pointer on the TV: move to point, tap to click, two fingers to scroll. The pointer hides after a few seconds.
-- After typing from the phone, an arrow closes the TV's own keyboard and moves on to the results. OK sends off what was typed.
+- One surface: swipe to move, tap anywhere for OK, hold for a long press.
+- Pointer on the TV: move to point, tap to click, two fingers to scroll. The pointer hides after a few seconds.
+- The phone's keyboard opens when the TV wants text. While a phone types, the TV uses a keyboard of this app that shows nothing. The owner's own comes back with a press on the TV's remote, when the phone is gone, and whenever the app starts.
+- YouTube draws its own search page and never asks for a keyboard. There the app follows YouTube's own notes in the TV's log about which page is open. Nothing of that is kept.
 - What is playing with seek, volume, power, screensaver and a sleep timer.
+- Turn the TV on again. While its screen is off the TV sleeps more lightly, so it still hears a paired phone. That uses a little more power, and "Turn on from the phone" on the TV's Phone remote page switches it off. Some TVs go fully to sleep anyway: then only their own remote wakes them, and the page says so.
 - Type from the phone's keyboard, in any language.
 - Your assistant, once one is connected (see [Voice](#voice)).
 - Send a link, a photo or a video. For an iPhone's Share menu, More has a shortcut to add once.
@@ -88,9 +94,11 @@ The TV serves a web page on port 8770. Scan the square the TV shows, or open the
 
 Each phone gets its own key when it pairs. Wrong codes are rate limited, and "Forget all phones" on the TV cancels every key. The page is plain HTTP, so use it on a network you trust.
 
+While the phone remote is on, the TV tells the home network its name, so that the [Android app](../phone/README.md) finds it by itself.
+
 ## Your services
 
-Settings, My own server, Your services holds the addresses of things you host, such as Jellyfin, Immich, Home Assistant or a router page. Pressing one opens its app if the TV has it, or a browser. They appear on this page only: not on Home and not on the phone remote.
+Settings, Phones and server, Your services holds the addresses of things you host, such as Jellyfin, Immich, Home Assistant or a router page. Pressing one opens its app if the TV has it, or a browser. They appear on this page only: not on Home and not on the phone remote.
 
 **Look on my network** finds them for you. It runs only when you press it, asks devices to announce themselves, and tries a short list of ports on the addresses next to the TV's. Nothing is added until you pick it.
 
@@ -117,7 +125,7 @@ The Android TV Remote Service (`com.google.android.tv.remote.service`) has to st
 
 ## Screensaver, weather, speed test
 
-- **Screensaver.** The time and date, drifting slowly so nothing burns in. If something is playing, a card shows it, and the remote controls it without waking the TV: OK plays or pauses, left and right skip.
+- **Screensaver.** Eight to choose from. Sky, Mountains and Sea follow the hour and, once you pick a town, its weather. Your photos come from an Immich server or a phone. If something is playing, a card shows it, and the remote controls it without waking the TV: OK plays or pauses, left and right skip.
 - **Weather.** Off until you pick a town. Then the temperature sits beside the clock, and the page shows today and the next three days.
 - **Speed test.** Response time, download and upload in about twenty seconds.
 
@@ -135,8 +143,10 @@ Nothing, until you use one of these. Some go on by themselves once you use them:
 | Block ads and trackers | The TV's name lookups | The DNS service you chose |
 | Lock down this TV, Block ads and trackers | A few lookups of known tracker names and f-droid.org, to see whether they are blocked | The name server the TV uses |
 | Your services, Look on my network | Requests to the services, and to nearby addresses when you press Look | Your own network, or the address you typed |
+| Your photos | The key you gave, and requests for photos | Your own Immich server |
 | Voice, asking from the phone | The recording, or the words you typed | The assistant you connected |
 | Live screen, while YouTube plays | The title of the video, to find it and play it on the phone | youtube.com |
+| A YouTube link pasted on the phone | The phone, not the TV, fetches the video's picture | i.ytimg.com |
 
 The TV's location is never read, and the app holds no location permission. There is no account and no analytics.
 
@@ -175,6 +185,6 @@ To remove it: Clean up this TV, Put everything back, then `adb uninstall org.tvf
 | `shield/` | Cut off apps |
 | `remote/` | The phone remote's server, input and screen view |
 | `voice/` | Voice panel, microphone capture, the assistant link |
-| `dream/` | Screensaver |
+| `dream/`, `photos/` | Screensavers, and the photos for them |
 | `weather/`, `speed/` | Weather and speed test |
 | `ui/` | Theme, components and motion, generated from `design/tokens.json` |

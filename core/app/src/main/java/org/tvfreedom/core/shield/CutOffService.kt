@@ -50,13 +50,44 @@ object CutOff {
         }.getOrDefault(false)
     }
 
+    /** What a choice came to. */
+    enum class Answer(val text: String) {
+        Done(""),
+        NotPossible("That app cannot be cut off on its own"),
+        VpnInUse("A VPN is connected. Android runs one at a time, so nothing can be cut off while it is on."),
+        AskAndroid("Android has to allow it once, on the TV"),
+    }
+
+    /**
+     * Cuts [c] off, or lets it go again. Android asks once before an app may do this. A page on the TV can put that
+     * question, so the choice stays. A phone cannot ([canAsk]), and then nothing changes.
+     */
+    fun choose(context: Context, c: Candidate, cut: Boolean, canAsk: Boolean): Answer {
+        val prefs = Prefs.of(context)
+        if (c.blocker != null) return Answer.NotPossible
+        if (cut && otherVpn(context)) return Answer.VpnInUse
+        val asks = VpnService.prepare(context) != null
+        if (cut && asks && !canAsk) return Answer.AskAndroid
+        if (cut != c.pkg in prefs.cutOff) prefs.toggleCutOff(c.pkg)
+        if (asks) return if (cut) Answer.AskAndroid else Answer.Done
+        sync(context)
+        return Answer.Done
+    }
+
+    /** What can be cut off: the trackers found on this TV, then the owner's own [apps]. */
+    fun list(context: Context, apps: List<Pair<String, String>>): Pair<List<Candidate>, List<Candidate>> {
+        val found = Trackers.found(context)
+        val listed = found.map { it.pkg }.toSet()
+        return found to apps.filter { it.first !in listed && it.first != context.packageName }.mapNotNull { (pkg, name) -> Trackers.of(context, pkg, name) }
+    }
+
     /**
      * Starts, restarts or stops the service so it matches the owner's list.
      * Safe to call any time the app is on screen.
      */
     fun sync(context: Context) {
         val ctx = context.applicationContext
-        val wanted = Prefs(ctx).cutOff
+        val wanted = Prefs.of(ctx).cutOff
         if (wanted.isEmpty()) {
             if (running) ctx.startService(Intent(ctx, CutOffService::class.java).setAction(CutOffService.STOP))
             return
@@ -119,7 +150,7 @@ class CutOffService : VpnService() {
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
 
         // A VPN that names no app applies to every app. Never start that way.
-        val wanted = Prefs(this).cutOff
+        val wanted = Prefs.of(this).cutOff
         var named = 0
         for (pkg in wanted) {
             if (pkg == packageName) continue
@@ -238,7 +269,7 @@ class CutOffService : VpnService() {
         if (uid < 0) return null
         return names.getOrPut(uid) {
             val all = packageManager.getPackagesForUid(uid).orEmpty()
-            val chosen = Prefs(this).cutOff
+            val chosen = Prefs.of(this).cutOff
             all.firstOrNull { it in chosen } ?: all.firstOrNull() ?: return null
         }
     }

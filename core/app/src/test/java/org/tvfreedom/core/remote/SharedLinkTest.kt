@@ -1,7 +1,9 @@
 package org.tvfreedom.core.remote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharedLinkTest {
@@ -18,5 +20,21 @@ class SharedLinkTest {
         assertNull(link("file:///sdcard/x"))
         assertNull(link("hello"))
         assertEquals("https://example.org/a", link("https://example.org/a'; reboot"))
+    }
+
+    @Test fun `only a plain library link opens the player`() {
+        val id = "5cf8f8e7-2a5f-4aa9-8c12-ddf63d42ee6d"
+        assertTrue(RemoteServer.isLibraryLink("wholphin://play?itemId=$id"))
+        assertTrue(RemoteServer.isLibraryLink("wholphin://view?itemId=${id.replace("-", "")}"))
+        assertFalse(RemoteServer.isLibraryLink("wholphin://play?itemId=$id'; reboot"))
+        assertFalse(RemoteServer.isLibraryLink("wholphin://play?itemId=$id\nreboot"))
+        assertFalse(RemoteServer.isLibraryLink("wholphin://play?itemId=$id&userId=$id"))
+        assertNull(link("wholphin://play?itemId=$id")) // a phone's Share menu still opens web links only
+    }
+
+    @Test fun `a film is played, not only shown`() {
+        val id = "0123456789abcdef0123456789abcdef"
+        assertTrue(" -a com.github.damontecres.wholphin.PLAYBACK " in RemoteServer.libraryCommand("wholphin://play?itemId=$id"))
+        assertTrue(" -a android.intent.action.VIEW " in RemoteServer.libraryCommand("wholphin://view?itemId=$id"))
     }
 }

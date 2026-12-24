@@ -9,31 +9,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
-import org.tvfreedom.core.remote.RemoteInput
+import org.tvfreedom.core.remote.PairingCode
 import org.tvfreedom.core.remote.RemoteServer
 import org.tvfreedom.core.remote.RemoteService
-import org.tvfreedom.core.tv.TvShell
 import org.tvfreedom.core.tv.lanAddress
 import org.tvfreedom.core.ui.QrCode
 import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 import org.tvfreedom.core.voice.Assistant
 
 /** Where a phone opens the remote, kept up to date while the TV finds its network. */
 @Composable
-private fun rememberRemoteAddress(): String? {
+internal fun rememberRemoteAddress(): String? {
     val context = LocalContext.current
     var address by remember { mutableStateOf(lanAddress(context)) }
     LaunchedEffect(Unit) {
@@ -45,62 +41,34 @@ private fun rememberRemoteAddress(): String? {
     return address?.let { "http://$it:${RemoteServer.PORT}" }
 }
 
-private fun turnOnRemote(context: android.content.Context) {
+internal fun turnOnRemote(context: android.content.Context) {
     RemoteServer.setEnabled(context, true)
     RemoteService.sync(context)
 }
 
-/** Shows the pairing code for as long as this is on screen. */
+/** The square again, from any page of setup. When a phone comes in, setup goes back to where it was and the phone goes on from there. */
 @Composable
-private fun PairingCode(on: Boolean) = DisposableEffect(on) {
-    if (on) RemoteServer.showCode()
-    onDispose { RemoteServer.hideCode() }
-}
-
-/** Pairs a phone, early on, so that nothing after it has to be typed with the TV's remote. */
-@Composable
-fun PhonePage(progress: Progress, onNext: () -> Unit, onBack: () -> Unit) {
+fun PhonePage(onBack: () -> Unit) {
     val context = LocalContext.current
     val url = rememberRemoteAddress()
     var on by remember { mutableStateOf(RemoteServer.enabled(context)) }
     PairingCode(on)
-    val paired = RemoteServer.paired
-    // The phone's first press then finds the TV ready.
-    LaunchedEffect(paired) { if (paired > 0 && TvShell.state == TvShell.State.Ready) RemoteInput.wake(context) }
-    // A phone paired while this page is open: the way on is the next thing to press.
-    val before = remember { paired }
-    val primary = remember { FocusRequester() }
-    LaunchedEffect(paired > before) { if (paired > before) primary.requestWhenReady() }
     val back = Action("Back", onBack)
     SetupPage(
-        progress,
-        title = "Use your phone as a remote",
-        body = "A real keyboard, your apps, and the TV's picture on your phone. Nothing to install.",
+        null,
+        title = "Go on from your phone",
+        body = "Setup stays where it is, and the phone is your remote afterwards.",
         actions = when {
-            !on -> listOf(Action("Turn it on") { turnOnRemote(context); on = true }, Action("Not now", onNext), back)
-            url == null -> listOf(Action("Open network settings") { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }, Action("Not now", onNext), back)
-            else -> listOf(Action(if (paired > 0) "Continue" else "Go on without a phone", onNext), back)
+            !on -> listOf(Action("Turn it on") { turnOnRemote(context); on = true }, back)
+            url == null -> listOf(Action("Connect to Wi-Fi") { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }, back)
+            else -> listOf(back)
         },
-        primary = primary,
     ) {
         when {
             !on -> StateLine(false, "The phone remote is off", "It only answers phones that were let in from this screen.")
             url == null -> StateLine(false, "The TV is not on a network", "Connect it first. The phone has to be on the same one.")
             else -> ScanToOpen(url, "Point your phone's camera at the square, then open the link it shows.") {
-                StateLine(
-                    paired > 0,
-                    when {
-                        paired > before -> "Your phone is paired"
-                        paired == 0 -> "Waiting for your phone"
-                        paired == 1 -> "1 phone paired already"
-                        else -> "$paired phones paired already"
-                    },
-                    when {
-                        TvShell.state != TvShell.State.Ready && !TvShell.allowedBefore(context) -> "Its buttons work after \u201CTake control of this TV\u201D"
-                        paired > before -> "Try it, or press Continue"
-                        else -> "It has to be on the same Wi-Fi as the TV"
-                    },
-                )
+                StateLine(false, "Waiting for your phone", "It has to be on the same Wi-Fi as the TV")
             }
         }
     }
@@ -151,7 +119,7 @@ fun AssistantPage(onDone: () -> Unit) {
                 done,
                 Action(if (sure) "Press again to disconnect" else "Disconnect") {
                     if (sure) {
-                        Assistant.clear(context)
+                        RemoteServer.disconnectAssistant(context)
                         connected = false
                     }
                     sure = !sure
@@ -162,12 +130,12 @@ fun AssistantPage(onDone: () -> Unit) {
         },
     ) {
         when {
-            connected -> StateLine(true, "Connected", "To change its address, open the phone remote, tap More, then Your assistant.")
+            connected -> StateLine(true, "Connected", "To change its address, open Settings on the phone, then Phones and server.")
             !on -> StateLine(false, "The phone remote is off", "The assistant's address and key are typed on a phone, not here.")
             url == null -> StateLine(false, "The TV is not on a network", "Connect it first. The phone has to be on the same one.")
             else -> {
                 ScanToOpen(url, "Point your phone's camera at the square, then open the link it shows.") {
-                    StateLine(false, "On the phone, tap More, then Your assistant", "Type its address and key there. This page shows when it is connected.")
+                    StateLine(false, "On the phone, open Settings, then Phones and server", "Type its address and key under Your assistant. This page shows when it is connected.")
                 }
             }
         }

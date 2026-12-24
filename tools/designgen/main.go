@@ -32,11 +32,14 @@ type typeToken struct {
 }
 
 type tokens struct {
-	Color  map[string]string          `json:"color"`
-	Radius map[string]float64         `json:"radius"`
-	Space  map[string]float64         `json:"space"`
-	Type   map[string]typeToken       `json:"type"`
-	Motion map[string]json.RawMessage `json:"motion"`
+	Color map[string]string `json:"color"`
+	// Pages are the kinds of page the owner can pick for everything but Home.
+	// Each says only what differs from Color.
+	Pages  map[string]map[string]string `json:"pages"`
+	Radius map[string]float64           `json:"radius"`
+	Space  map[string]float64           `json:"space"`
+	Type   map[string]typeToken         `json:"type"`
+	Motion map[string]json.RawMessage   `json:"motion"`
 }
 
 func load(path string) (*tokens, error) {
@@ -53,6 +56,16 @@ func load(path string) (*tokens, error) {
 	for k, v := range t.Color {
 		if _, err := argb(v); err != nil {
 			return nil, fmt.Errorf("color.%s: %w", k, err)
+		}
+	}
+	for page, set := range t.Pages {
+		for k, v := range set {
+			if _, ok := t.Color[k]; !ok {
+				return nil, fmt.Errorf("pages.%s.%s: there is no such color", page, k)
+			}
+			if _, err := argb(v); err != nil {
+				return nil, fmt.Errorf("pages.%s.%s: %w", page, k, err)
+			}
 		}
 	}
 	return &t, nil
@@ -114,12 +127,29 @@ func kotlinFloat(f float64) string {
 func genKotlin(t *tokens) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "// %s\npackage org.tvfreedom.core.ui\n\n", header)
-	b.WriteString("import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n\n")
-	b.WriteString("object Tokens {\n")
-	b.WriteString("    object Colors {\n")
+	b.WriteString("import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.ReadOnlyComposable\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n\n")
+	b.WriteString("/** The colors of one kind of page. */\nclass Palette(\n")
 	for _, k := range keys(t.Color) {
-		v, _ := argb(t.Color[k])
-		fmt.Fprintf(&b, "        val %s = Color(%s)\n", pascal(k), v)
+		fmt.Fprintf(&b, "    val %s: Color,\n", pascal(k))
+	}
+	b.WriteString(")\n\nobject Tokens {\n")
+	b.WriteString("    /** The colors of the page this is read on. */\n    val Colors: Palette @Composable @ReadOnlyComposable get() = LocalPalette.current\n\n")
+	b.WriteString("    object Palettes {\n")
+	palette := func(name string, set map[string]string) {
+		fmt.Fprintf(&b, "        val %s = Palette(\n", pascal(name))
+		for _, k := range keys(t.Color) {
+			c := t.Color[k]
+			if own, ok := set[k]; ok {
+				c = own
+			}
+			v, _ := argb(c)
+			fmt.Fprintf(&b, "            %s = Color(%s),\n", pascal(k), v)
+		}
+		b.WriteString("        )\n")
+	}
+	palette("home", nil)
+	for _, page := range keys(t.Pages) {
+		palette(page, t.Pages[page])
 	}
 	b.WriteString("    }\n\n    object Radius {\n")
 	for _, k := range keys(t.Radius) {

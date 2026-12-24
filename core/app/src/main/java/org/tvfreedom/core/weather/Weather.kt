@@ -39,7 +39,7 @@ data class Place(val name: String, val region: String, val lat: Double, val lon:
 data class Day(val date: Date, val code: Int, val high: Double, val low: Double)
 
 /** The weather right now and for the days after. [at] is when it was fetched. */
-data class Report(val at: Long, val temp: Double, val code: Int, val isDay: Boolean, val days: List<Day>)
+data class Report(val at: Long, val temp: Double, val code: Int, val isDay: Boolean, val days: List<Day>, val hours: List<Hour> = emptyList())
 
 /**
  * Weather from Open-Meteo, which needs no account and no key.
@@ -129,6 +129,7 @@ object Weather {
         Locale.US,
         "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f" +
             "&current=temperature_2m,weather_code,is_day" +
+            "&hourly=temperature_2m,weather_code,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4",
         p.lat, p.lon,
     )
@@ -139,7 +140,7 @@ object Weather {
         return parse(parts[2], parts[1].toLong())
     }
 
-    private fun parse(body: String, at: Long): Report {
+    internal fun parse(body: String, at: Long): Report {
         val root = JSONObject(body)
         val now = root.getJSONObject("current")
         val daily = root.getJSONObject("daily")
@@ -152,7 +153,24 @@ object Weather {
             val date = iso.parse(dates.getString(i)) ?: return@mapNotNull null
             Day(date, codes.getInt(i), highs.getDouble(i), lows.getDouble(i))
         }
-        return Report(at, now.getDouble("temperature_2m"), now.getInt("weather_code"), now.getInt("is_day") == 1, days)
+        return Report(at, now.getDouble("temperature_2m"), now.getInt("weather_code"), now.getInt("is_day") == 1, days, hours(root))
+    }
+
+    /** The hours come as the town's wall clock, with how far it is from universal time beside them. */
+    private fun hours(root: JSONObject): List<Hour> {
+        val hourly = root.optJSONObject("hourly") ?: return emptyList() // a forecast kept by an older version
+        val times = hourly.getJSONArray("time")
+        val temps = hourly.getJSONArray("temperature_2m")
+        val codes = hourly.getJSONArray("weather_code")
+        val light = hourly.getJSONArray("is_day")
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val offset = root.optLong("utc_offset_seconds") * 1000
+        return (0 until times.length()).mapNotNull { i ->
+            // The last hours can be empty.
+            if (temps.isNull(i) || codes.isNull(i)) return@mapNotNull null
+            val at = iso.parse(times.getString(i)) ?: return@mapNotNull null
+            Hour(at.time - offset, temps.getDouble(i), codes.getInt(i), light.optInt(i) == 1)
+        }
     }
 
     private fun get(url: String): String {

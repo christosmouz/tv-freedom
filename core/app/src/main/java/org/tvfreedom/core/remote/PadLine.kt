@@ -1,11 +1,11 @@
 package org.tvfreedom.core.remote
 
-import android.util.Base64
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.InputStream
 import java.net.Socket
 import java.security.MessageDigest
+import java.util.Base64
 
 /**
  * One open line (a WebSocket) from the phone's touch pad. A finger moves sixty
@@ -16,26 +16,26 @@ import java.security.MessageDigest
  * An empty one only keeps the line open.
  */
 internal object PadLine {
-    fun serve(socket: Socket, input: InputStream, key: String) {
+    fun serve(socket: Socket, input: InputStream, key: String, protocol: String?, pointer: (Int, Int, Int, String) -> Boolean) {
         val out = socket.getOutputStream()
-        val answer = Base64.encodeToString(MessageDigest.getInstance("SHA-1").digest((key + MAGIC).toByteArray()), Base64.NO_WRAP)
-        out.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $answer\r\n\r\n".toByteArray())
+        val answer = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + MAGIC).toByteArray()))
+        out.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $answer\r\n${protocol?.let { "Sec-WebSocket-Protocol: $it\r\n" }.orEmpty()}\r\n".toByteArray())
         out.flush()
         val data = DataInputStream(input)
         while (true) {
             val (kind, body) = frame(data) ?: return
             when (kind) {
-                TEXT -> if (body.isNotEmpty() && !carryOut(String(body))) return
+                TEXT -> if (body.isNotEmpty() && !carryOut(String(body), pointer)) return
                 PING -> out.write(byteArrayOf((0x80 or PONG).toByte(), body.size.toByte()) + body)
                 CLOSE -> return
             }
         }
     }
 
-    private fun carryOut(line: String): Boolean {
+    private fun carryOut(line: String, pointer: (Int, Int, Int, String) -> Boolean): Boolean {
         val w = line.split(' ')
         fun n(i: Int) = w.getOrNull(i)?.toIntOrNull() ?: 0
-        return RemoteInput.pointer(n(0), n(1), n(2), w.getOrElse(3) { "" })
+        return pointer(n(0), n(1), n(2), w.getOrElse(3) { "" })
     }
 
     /** The next message, or null when the line is over. Ours are all short, so anything long is not from our page. */

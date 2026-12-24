@@ -222,7 +222,7 @@ object Installer {
                     file.copyTo(shared, overwrite = true)
                     file.delete()
                     val done = org.tvfreedom.core.remote.RemoteInput.shell(
-                        ctx, "cat '${shared.path}' | pm install -r -i ${ctx.packageName} -S ${shared.length()}",
+                        ctx, "cat '${shared.path}' | pm install -r -i ${ctx.packageName} -S ${shared.length()}", long = true,
                     )
                     shared.delete()
                     if (!done) throw Problem("The TV refused the install")
@@ -268,7 +268,11 @@ object Installer {
     /** Turns a source into the URL of the newest APK for this TV. */
     private fun resolve(source: Source): String = when (source) {
         is Source.Url -> source.url
-        is Source.GitHub -> {
+        is Source.GitHub -> if (source.early) {
+            val file = Regex(source.arm64)
+            Releases.early(source.repo, file)?.files?.firstOrNull { file.matches(it.name) }?.url
+                ?: throw Problem("The newest release has no file for this TV")
+        } else {
             val pattern = Regex(if (is64()) source.arm64 else source.arm ?: source.arm64)
             val assets = JSONObject(text("https://api.github.com/repos/${source.repo}/releases/latest"))
                 .optJSONArray("assets")

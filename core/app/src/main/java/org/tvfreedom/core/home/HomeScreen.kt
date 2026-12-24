@@ -3,12 +3,13 @@ package org.tvfreedom.core.home
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -39,9 +41,12 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -54,60 +59,70 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
-import kotlinx.coroutines.delay
-import org.tvfreedom.core.data.Prefs
-import org.tvfreedom.core.shield.CutOffScreen
-import org.tvfreedom.core.store.GetAppsScreen
-import org.tvfreedom.core.store.Updates
-import org.tvfreedom.core.store.UpdatesScreen
-import org.tvfreedom.core.speed.SpeedTestScreen
-import org.tvfreedom.core.weather.Report
-import org.tvfreedom.core.weather.Weather
-import org.tvfreedom.core.weather.WeatherGlyph
-import org.tvfreedom.core.weather.WeatherScreen
-import org.tvfreedom.core.weather.degrees
-import org.tvfreedom.core.settings.Open
-import org.tvfreedom.core.settings.Section
-import org.tvfreedom.core.settings.SettingsPlace
-import org.tvfreedom.core.settings.SettingsScreen
-import org.tvfreedom.core.settings.YourAppsScreen
-import org.tvfreedom.core.ui.Backdrop
-import org.tvfreedom.core.ui.DisplayStyle
-import org.tvfreedom.core.ui.Ease
-import org.tvfreedom.core.ui.Glide
-import org.tvfreedom.core.weather.describe
-import androidx.compose.animation.core.LinearEasing
-import org.tvfreedom.core.ui.Effects
-import org.tvfreedom.core.ui.PageSwitch
-import org.tvfreedom.core.ui.SurfaceMotion
-import org.tvfreedom.core.ui.fades
-import org.tvfreedom.core.ui.FocusSurface
-import org.tvfreedom.core.ui.Looks
-import org.tvfreedom.core.ui.fadeEdges
-import org.tvfreedom.core.ui.requestWhenReady
-import org.tvfreedom.core.ui.ControlHeight
-import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.ease
-import org.tvfreedom.core.ui.TvfIcon
-import org.tvfreedom.core.ui.TvfIconButton
-import org.tvfreedom.core.ui.style
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.tvfreedom.core.data.Prefs
+import org.tvfreedom.core.settings.Open
+import org.tvfreedom.core.settings.Section
+import org.tvfreedom.core.settings.SettingsPlace
+import org.tvfreedom.core.settings.SettingsScreen
+import org.tvfreedom.core.settings.YourAppsScreen
+import org.tvfreedom.core.shield.CutOffScreen
+import org.tvfreedom.core.speed.SpeedTestScreen
+import org.tvfreedom.core.store.GetAppsScreen
+import org.tvfreedom.core.store.Updates
+import org.tvfreedom.core.store.UpdatesScreen
+import org.tvfreedom.core.ui.Backdrop
+import org.tvfreedom.core.ui.ControlHeight
+import org.tvfreedom.core.ui.DisplayStyle
+import org.tvfreedom.core.ui.Ease
+import org.tvfreedom.core.ui.Effects
+import org.tvfreedom.core.ui.FocusSurface
+import org.tvfreedom.core.ui.Glide
+import org.tvfreedom.core.ui.ListRow
+import org.tvfreedom.core.ui.Looks
+import org.tvfreedom.core.ui.PageColors
+import org.tvfreedom.core.ui.PageSwitch
+import org.tvfreedom.core.ui.SurfaceMotion
+import org.tvfreedom.core.ui.Tokens
+import org.tvfreedom.core.ui.TvfIcon
+import org.tvfreedom.core.ui.TvfIconButton
+import org.tvfreedom.core.ui.ease
+import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.fades
+import org.tvfreedom.core.ui.forText
+import org.tvfreedom.core.ui.pagesFor
+import org.tvfreedom.core.ui.requestWhenReady
+import org.tvfreedom.core.ui.style
+import org.tvfreedom.core.ui.veilOf
+import org.tvfreedom.core.weather.Report
+import org.tvfreedom.core.weather.Weather
+import org.tvfreedom.core.weather.WeatherGlyph
+import org.tvfreedom.core.weather.WeatherScreen
+import org.tvfreedom.core.weather.degrees
+import org.tvfreedom.core.weather.describe
 
 private val FAVORITE_WIDTH = 196.dp
 
@@ -126,6 +141,9 @@ fun HomeScreen(
     prefs: Prefs,
     resumes: Int,
     homePresses: Int,
+    /** Counts the times one of the pages here was asked for from outside, and [asked] says which, once. */
+    asks: Int,
+    asked: () -> Open?,
     onLaunch: (TvApp) -> Unit,
     onUninstall: (TvApp) -> Unit,
     onSystemSettings: () -> Unit,
@@ -138,25 +156,38 @@ fun HomeScreen(
     }
     // Favorites already have their own row and the grid holds every other app. The TV's sockets
     // are not apps: they live in the inputs menu and nowhere else.
-    val rest = remember(shown, favorites) { shown.filterNot { it in favorites } }
+    val rest = remember(shown, favorites, prefs.order) {
+        val byName = shown.associateBy { it.packageName }
+        HomeOrder.rest(shown.map { it.packageName }, favorites.map { it.packageName }, prefs.order).mapNotNull(byName::get)
+    }
     val inputs = remember(shown) { shown.filter { it.input != null } }
     val rows = remember(rest, prefs.columns) { rest.filter { it.input == null }.chunked(prefs.columns) }
     // Pages about apps (favorites, installing, cutting off) never see the sockets.
     val real = remember(apps) { apps.filter { it.input == null } }
     val place = remember { SettingsPlace() }
-    var page by remember { mutableStateOf(Page.Home) }
+    fun open(it: Open): Page {
+        place.section = it.section
+        place.row = it.row
+        return pageOf(it)
+    }
+    var page by remember { mutableStateOf(asked()?.let(::open) ?: Page.Home) }
     val firstTile = remember { FocusRequester() }
     // One requester per app, so focus can go back to the tile that was last used.
     val requesters = remember { HashMap<String, FocusRequester>() }
     var lastUsed by remember { mutableStateOf<String?>(null) }
+    // The app that is being moved, from holding OK on it until OK or Back.
+    var moving by remember { mutableStateOf<String?>(null) }
     fun requesterFor(app: TvApp, first: Boolean): FocusRequester =
         if (first) firstTile.also { requesters[app.packageName] = it }
-        else requesters.getOrPut(app.packageName) { FocusRequester() }
+        // An app that stood first and was moved gives that place's requester back.
+        else requesters[app.packageName]?.takeIf { it !== firstTile } ?: FocusRequester().also { requesters[app.packageName] = it }
 
     // Pressing Home always comes back to the home screen itself.
     LaunchedEffect(homePresses) {
-        page = Page.Home
+        if (homePresses > 0) page = Page.Home
+        moving = null
     }
+    LaunchedEffect(asks) { if (asks > 0) asked()?.let { page = open(it) } }
 
     // A wash of the highlighted app's own colour, so the room changes with what you are on.
     var tint by remember { mutableStateOf(NEUTRAL_TINT) }
@@ -171,29 +202,16 @@ fun HomeScreen(
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(ARRIVE_MS, easing = LinearEasing)) }
 
     // One backdrop under every page, so nothing dips to black while pages change.
-    Backdrop(Looks.byId(prefs.look), glow = { glow.value }) {
+    Backdrop(Looks.byId(prefs.look), glow = { glow.value }, veil = veilOf(if (page == Page.Home) null else pagesFor(prefs, page))) {
         PageSwitch(page, Modifier.fillMaxSize(), back = { from, to -> to.depth < from.depth }) { current ->
-            when (current) {
+            // Home keeps its own colors, whatever the pages behind it look like.
+            PageColors(if (current == Page.Home) null else pagesFor(prefs, current)) { when (current) {
                 Page.Settings -> SettingsScreen(
                     place = place,
                     apps = real,
                     prefs = prefs,
                     onOpen = {
-                        page = when (it) {
-                            Open.Store -> Page.Store
-                            Open.YourApps -> Page.YourApps
-                            Open.Updates -> Page.Updates
-                            Open.CutOff -> Page.CutOff
-                            Open.Weather -> Page.Weather
-                            Open.Speed -> Page.Speed
-                            Open.Cleanup -> Page.Cleanup
-                            Open.Report -> Page.Report
-                            Open.Remote -> Page.Remote
-                            Open.Control -> Page.Control
-                            Open.Server -> Page.Server
-                            Open.Assistant -> Page.Assistant
-                            Open.Services -> Page.Services
-                        }
+                        page = pageOf(it)
                     },
                     onLaunch = onLaunch,
                     onSystemSettings = onSystemSettings,
@@ -207,24 +225,37 @@ fun HomeScreen(
                 Page.CutOff -> CutOffScreen(apps = real, prefs = prefs, onDone = { page = Page.Settings })
                 Page.Weather -> WeatherScreen(prefs = prefs, onDone = { page = Page.Settings })
                 Page.Speed -> SpeedTestScreen(onDone = { page = Page.Settings })
-                Page.Cleanup -> org.tvfreedom.core.tv.CleanupScreen(onDone = { page = Page.Settings })
+                Page.Cleanup, Page.Off -> org.tvfreedom.core.tv.CleanupScreen(
+                    onDone = { page = Page.Settings },
+                    onHome = { page = Page.Home },
+                    onControl = { page = Page.Control },
+                    off = current == Page.Off,
+                )
                 Page.Report -> org.tvfreedom.core.tv.ReportScreen(onDone = { page = Page.Settings })
                 Page.Remote -> org.tvfreedom.core.remote.RemoteScreen(onDone = { page = Page.Settings })
+                Page.Buttons -> org.tvfreedom.core.settings.ButtonsScreen(
+                    apps = real,
+                    onControl = { page = Page.Control },
+                    onDone = { page = Page.Settings },
+                )
                 Page.Control -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.ControlPage(null, it, it) }
-                Page.Server -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.ServerPage(null, real, it, it) }
+                Page.Server -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.ServerPage(real, it) }
                 Page.Assistant -> PageFromSettings({ page = Page.Settings }) { org.tvfreedom.core.setup.AssistantPage(it) }
                 Page.Services -> org.tvfreedom.core.services.ServicesScreen(apps = real, onLaunch = onLaunch, onDone = { page = Page.Settings })
+                Page.Screensaver -> org.tvfreedom.core.settings.ScreensaverScreen(prefs = prefs, onDone = { page = Page.Settings })
                 Page.Home -> HomeContent(
                     prefs = prefs,
                     favorites = favorites,
                     inputs = inputs,
                     rows = rows,
                     onMenu = {
-                        place.section = Section.Apps
+                        place.section = Section.Appearance
                         place.row = null
                         page = Page.Settings
                     },
                     onLaunch = onLaunch,
+                    onCleanup = { page = Page.Cleanup },
+                    resumes = resumes,
                     appear = { appear.value },
                     onActive = {
                         tint = it.tint
@@ -232,8 +263,16 @@ fun HomeScreen(
                     },
                     requesterFor = ::requesterFor,
                     firstFocus = { requesters[lastUsed] ?: firstTile },
+                    firstTile = firstTile,
+                    moving = moving,
+                    onMoving = { moving = it },
+                    onMove = { app, way ->
+                        val now = HomeOrder(favorites.map { it.packageName }, rest.filter { it.input == null }.map { it.packageName })
+                        val next = now.move(app, way, prefs.columns)
+                        if (next != now) prefs.updatePlaces(next)
+                    },
                 )
-            }
+            } }
         }
     }
 
@@ -276,13 +315,20 @@ private fun HomeContent(
     rows: List<List<TvApp>>,
     onMenu: () -> Unit,
     onLaunch: (TvApp) -> Unit,
+    onCleanup: () -> Unit,
+    resumes: Int,
     appear: () -> Float,
     onActive: (TvApp) -> Unit,
     requesterFor: (TvApp, Boolean) -> FocusRequester,
     firstFocus: () -> FocusRequester,
+    firstTile: FocusRequester,
+    moving: String?,
+    onMoving: (String?) -> Unit,
+    onMove: (String, HomeOrder.Way) -> Unit,
 ) {
     // Coming back from a page: the highlight returns to the tile it was on.
     LaunchedEffect(Unit) { if (rows.isNotEmpty() || favorites.isNotEmpty()) firstFocus().requestWhenReady() }
+    val news = homeNews(resumes, onCleanup)
     // Three beats: the time, the favorites, the rest.
     fun Modifier.arrives(beat: Int): Modifier = graphicsLayer {
         val t = Ease.transform(((appear() - beat * 0.16f) / 0.68f).coerceIn(0f, 1f))
@@ -291,19 +337,67 @@ private fun HomeContent(
         translationY = ((1f - t) * 18.dp.toPx()).roundToInt().toFloat()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Down from the buttons at the top right leads to the first app, not to the one that happens to be under them.
+    val favoritesRow = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val downToFirst = Modifier.onPreviewKeyEvent { e ->
+        val down = e.key == Key.DirectionDown && (rows.isNotEmpty() || favorites.isNotEmpty())
+        if (down && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) scope.launch {
+            // The first one is not there to be found while the row stands further along.
+            if (favorites.isNotEmpty()) favoritesRow.scrollToItem(0)
+            firstTile.requestWhenReady()
+        }
+        down
+    }
+
+    // Moving an app: the arrows carry it, OK or Back puts it down. The press that picked it up is still held at first.
+    val carried = rememberUpdatedState(moving)
+    val move = rememberUpdatedState(onMove)
+    val drop = remember { BooleanArray(1) }
+    // It can land on another row, where it is built anew, so the highlight is brought back to it.
+    LaunchedEffect(moving, favorites, rows) {
+        val app = (favorites + rows.flatten()).firstOrNull { it.packageName == moving } ?: return@LaunchedEffect
+        withFrameNanos { }
+        requesterFor(app, app == (favorites.firstOrNull() ?: rows.firstOrNull()?.firstOrNull())).requestWhenReady()
+    }
+    val carry = Modifier.onPreviewKeyEvent { e ->
+        val app = carried.value ?: return@onPreviewKeyEvent false
+        val down = e.type == KeyEventType.KeyDown
+        when (e.key) {
+            Key.DirectionLeft -> if (down) move.value(app, HomeOrder.Way.Left)
+            Key.DirectionRight -> if (down) move.value(app, HomeOrder.Way.Right)
+            Key.DirectionUp -> if (down) move.value(app, HomeOrder.Way.Up)
+            Key.DirectionDown -> if (down) move.value(app, HomeOrder.Way.Down)
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
+                // The press that picked it up is still going on. Only a new one puts it down.
+                if (down) drop[0] = drop[0] || e.nativeKeyEvent.repeatCount == 0
+                else if (drop[0]) { drop[0] = false; onMoving(null) }
+            }
+            Key.Back, Key.Escape -> if (!down) onMoving(null)
+            else -> return@onPreviewKeyEvent false
+        }
+        true
+    }
+    fun title(usual: String, here: List<TvApp>) = here.firstOrNull { it.packageName == moving }?.let { "Move ${it.label} with the arrows, then press OK" } ?: usual
+
+    Box(Modifier.fillMaxSize().then(carry)) {
         Glide(pivot = ROW_LINE) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().fadeEdges(top = Tokens.Space.SafeY, bottom = Tokens.Space.Xl),
                 contentPadding = PaddingValues(top = Tokens.Space.SafeY, bottom = Tokens.Space.Xxl),
             ) {
-                item("hero") { Hero(prefs, inputs, onLaunch, onMenu, Modifier.arrives(0)) }
+                // Down from the buttons leads to the line when there is one, and from the line to the first app.
+                item("hero") { Hero(prefs, inputs, onLaunch, onMenu, (if (news == null) downToFirst else Modifier).arrives(0)) }
+                if (news != null) item("news") {
+                    ListRow(news.title, news.detail, news.status, downToFirst.arrives(0).padding(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.S), onClick = news.onClick)
+                }
                 if (favorites.isNotEmpty()) {
-                    item("favorites-title") { SectionTitle("Favorites", Modifier.arrives(1)) }
+                    item("favorites-title") { SectionTitle(title("Favorites", favorites), Modifier.arrives(1)) }
                     item("favorites") {
                         // Sideways, the highlight stays near the left edge and the row slides under it.
                         Glide(pivot = TILE_LINE) {
                             LazyRow(
+                                state = favoritesRow,
                                 modifier = Modifier.arrives(1),
                                 contentPadding = PaddingValues(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.M),
                                 horizontalArrangement = Arrangement.spacedBy(Tokens.Space.L),
@@ -311,9 +405,11 @@ private fun HomeContent(
                                 itemsIndexed(favorites, key = { _, a -> a.packageName }) { i, app ->
                                     AppTile(
                                         app = app,
-                                        modifier = Modifier.width(FAVORITE_WIDTH),
+                                        modifier = Modifier.animateItem().width(FAVORITE_WIDTH).rests(moving, app),
                                         focusRequester = requesterFor(app, i == 0),
                                         onClick = { onLaunch(app) },
+                                        onHold = { onMoving(app.packageName) },
+                                        carried = if (moving == app.packageName) i else null,
                                         onActive = { onActive(app) },
                                     )
                                 }
@@ -322,9 +418,9 @@ private fun HomeContent(
                     }
                 }
                 if (rows.isNotEmpty()) item("all-title") {
-                    SectionTitle(if (favorites.isEmpty()) "Apps" else "More apps", Modifier.arrives(2))
+                    SectionTitle(title(if (favorites.isEmpty()) "Apps" else "More apps", rows.flatten()), Modifier.arrives(2))
                 }
-                itemsIndexed(rows, key = { _, row -> row.first().packageName }) { r, row ->
+                itemsIndexed(rows, key = { r, _ -> "row $r" }) { r, row ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -333,13 +429,17 @@ private fun HomeContent(
                         horizontalArrangement = Arrangement.spacedBy(Tokens.Space.M),
                     ) {
                         row.forEachIndexed { c, app ->
-                            AppTile(
-                                app = app,
-                                modifier = Modifier.weight(1f),
-                                focusRequester = requesterFor(app, favorites.isEmpty() && r == 0 && c == 0),
-                                onClick = { onLaunch(app) },
-                                onActive = { onActive(app) },
-                            )
+                            key(app.packageName) {
+                                AppTile(
+                                    app = app,
+                                    modifier = Modifier.weight(1f).rests(moving, app),
+                                    focusRequester = requesterFor(app, favorites.isEmpty() && r == 0 && c == 0),
+                                    onClick = { onLaunch(app) },
+                                    onHold = { onMoving(app.packageName) },
+                                    carried = if (moving == app.packageName) r * prefs.columns + c else null,
+                                    onActive = { onActive(app) },
+                                )
+                            }
                         }
                         // Keep a short last row on the same grid as the full ones.
                         repeat(prefs.columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -347,6 +447,16 @@ private fun HomeContent(
                 }
             }
         }
+    }
+}
+
+/** While one app is being moved, the others step back a little. */
+@Composable
+private fun Modifier.rests(moving: String?, app: TvApp): Modifier {
+    val strength = animateFloatAsState(if (moving == null || moving == app.packageName) 1f else 0.45f, ease(Tokens.Motion.StandardMs), label = "rests")
+    return graphicsLayer {
+        alpha = strength.value
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 }
 
@@ -460,15 +570,15 @@ private fun InputsMenu(inputs: List<TvApp>, onLaunch: (TvApp) -> Unit) {
                                 open = false
                                 onLaunch(app)
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                            modifier = Modifier.fillMaxWidth().height(52.dp.forText).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                             shape = RoundedCornerShape(Tokens.Radius.Button),
                             color = Color.Transparent,
-                            activeColor = Tokens.Colors.Label,
+                            activeColor = Tokens.Colors.Highlight,
                             activeScale = 1.02f,
                             ring = false,
                         ) { active ->
-                            val primary = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
-                            val secondary = if (active) Tokens.Colors.Bg.copy(alpha = 0.62f) else Tokens.Colors.LabelSecondary
+                            val primary = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
+                            val secondary = if (active) Tokens.Colors.OnHighlightSecondary else Tokens.Colors.LabelSecondary
                             Row(
                                 Modifier.fillMaxSize().padding(horizontal = Tokens.Space.M).graphicsLayer { alpha = if (on || active) 1f else 0.5f },
                                 verticalAlignment = Alignment.CenterVertically,
@@ -511,16 +621,27 @@ fun AppTile(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
+    /** What holding OK, a finger or the mouse button on it does. */
+    onHold: (() -> Unit)? = null,
+    /** Its place while it is being moved, so it stays in sight. */
+    carried: Int? = null,
     onActive: () -> Unit = {},
     badge: @Composable BoxScope.() -> Unit = {},
 ) {
     val motion = remember { SurfaceMotion() }
     // Scroll far enough to show the label too, not just the artwork.
     val whole = remember { BringIntoViewRequester() }
+    LaunchedEffect(carried) {
+        if (carried == null) return@LaunchedEffect
+        withFrameNanos { }
+        whole.bringIntoView()
+    }
 
     Column(modifier.bringIntoViewRequester(whole)) {
         FocusSurface(
             onClick = onClick,
+            onHold = onHold,
+            activeScale = if (carried != null) 1.16f else Tokens.Motion.FocusScale,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
@@ -614,8 +735,27 @@ private fun PageFromSettings(onDone: () -> Unit, page: @Composable (() -> Unit) 
     page(onDone)
 }
 
+private fun pageOf(open: Open): Page = when (open) {
+    Open.Store -> Page.Store
+    Open.YourApps -> Page.YourApps
+    Open.Updates -> Page.Updates
+    Open.CutOff -> Page.CutOff
+    Open.Weather -> Page.Weather
+    Open.Speed -> Page.Speed
+    Open.Cleanup -> Page.Cleanup
+    Open.Off -> Page.Off
+    Open.Report -> Page.Report
+    Open.Remote -> Page.Remote
+    Open.Buttons -> Page.Buttons
+    Open.Control -> Page.Control
+    Open.Server -> Page.Server
+    Open.Assistant -> Page.Assistant
+    Open.Services -> Page.Services
+    Open.Screensaver -> Page.Screensaver
+}
+
 private enum class Page {
-    Home, Settings, YourApps, Store, Updates, CutOff, Weather, Speed, Cleanup, Report, Remote, Control, Server, Assistant, Services;
+    Home, Settings, YourApps, Store, Updates, CutOff, Weather, Speed, Cleanup, Off, Report, Remote, Buttons, Control, Server, Assistant, Services, Screensaver;
 
     /** Home, then Settings, then the pages Settings opens. */
     val depth get() = minOf(ordinal, 2)

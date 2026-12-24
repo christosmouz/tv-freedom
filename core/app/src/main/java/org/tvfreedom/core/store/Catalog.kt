@@ -5,8 +5,12 @@ sealed interface Source {
     /** A fixed address that always serves the newest release. [version], when there is one, answers with its version number. */
     data class Url(val url: String, val version: String? = null) : Source
 
-    /** The newest GitHub release; the file is picked by name for the TV's processor. */
-    data class GitHub(val repo: String, val arm64: String, val arm: String? = null) : Source
+    /**
+     * The newest GitHub release; the file is picked by name for the TV's
+     * processor. With [early], releases marked as a preview count too: GitHub
+     * leaves those out of its own "latest".
+     */
+    data class GitHub(val repo: String, val arm64: String, val arm: String? = null, val early: Boolean = false) : Source
 
     /** The version F-Droid currently suggests. */
     data class FDroid(val pkg: String) : Source
@@ -65,16 +69,22 @@ object Shelf {
 
     /** In the order they are shown. */
     val all = listOf(VIDEO, STREAMING, LIVE, MUSIC, GAMES, BROWSERS, TOOLS, HOME, SERVER, STORES)
+
+    /** [SERVER] is long, and most of it lives under another heading too: what people open most comes first. */
+    val atHome = listOf(SERVER, HOME, MUSIC, LIVE, VIDEO, GAMES, TOOLS)
 }
 
 /**
  * The apps tv-freedom suggests. Every entry it downloads itself is open
  * source, comes from its makers or F-Droid, runs on a 32-bit TV with Android
  * 12, and was opened and moved through with a remote's keys on a test TV
- * before it was listed. Two were read but not opened: LocalSend and WG
- * Tunnel. [Source.Store] entries are the closed apps people expect on a TV;
- * those are fetched by a store, never by tv-freedom. Each one is the TV
- * edition of the app, checked against its store page on 2026-12-06.
+ * before it was listed. Some were read but not opened: LocalSend, WG Tunnel
+ * and the home server apps added on 2026-12-24 (Moonfin, SeerrTV, Materialious,
+ * Tvheadend Player, JellyBox, Klangbild, Books, Argosy, bVNC, aRDP, OpenVPN,
+ * SSHBorg, Termux, Opah, Cams, openHAB). [Source.Store] entries are the apps
+ * people expect on a TV that only a store has; those are fetched by a store,
+ * never by tv-freedom. Each one is the TV edition of the app, checked against
+ * its store page on 2026-12-06 or 2026-12-24.
  */
 object Catalog {
     private fun gh(repo: String, file: String) = Source.Url("https://github.com/$repo/releases/latest/download/$file")
@@ -127,6 +137,12 @@ object Catalog {
             "fae7f9d02385cc24d96e88436603e23ea6aec7649ad1250abbb4837daab82fff",
             mb = 31,
         ),
+        StoreApp(
+            "us.materialio.app.tv", "Materialious", "YouTube without ads, also through your own Invidious server", Shelf.VIDEO,
+            Source.GitHub("Materialious/Materialious", arm64 = """app-arm64-v8a-release-tv-signed\.apk""", arm = """app-armeabi-v7a-release-tv-signed\.apk"""),
+            "881c3469cb549cf6ef4a575ed708772fd5924e962f390af2bb8cbb5d59f77b09",
+            mb = 55, also = listOf(Shelf.SERVER),
+        ),
 
         store("com.netflix.ninja", "Netflix", "Films and series", Shelf.STREAMING),
         store("com.amazon.amazonvideo.livingroom", "Prime Video", "Films, series and sport", Shelf.STREAMING),
@@ -152,6 +168,13 @@ object Catalog {
             "e8fbd2f2f7d0823fa78752cf24ce67f44656d6a6d5174e317acab5ac25652ce7",
             mb = 63,
         ),
+        StoreApp(
+            "at.bernhardberger.tvhplayer", "Tvheadend Player", "Live TV, the guide and recordings from your Tvheadend server", Shelf.LIVE,
+            Source.GitHub("bernhardberger/tvheadend-player", arm64 = """tvheadend-player-[0-9.]+-play\.apk"""),
+            "1e184862f5bba2d1c8406d6a7a79657ff3a73d258c1e1b75fa25025875e5abc9",
+            mb = 18, also = listOf(Shelf.SERVER),
+        ),
+        store("com.silicondust.view", "HDHomeRun", "Live TV from the HDHomeRun tuner in your home", Shelf.LIVE, also = listOf(Shelf.SERVER)),
 
         store("com.spotify.tv.android", "Spotify", "Music and podcasts", Shelf.MUSIC),
         StoreApp(
@@ -172,6 +195,24 @@ object Catalog {
             "dc753bb1448a837f4fc3731a477b3e2b3f1c81b611eec784dfdc950d5816ddf1",
             mb = 7, also = listOf(Shelf.SERVER),
         ),
+        StoreApp(
+            "com.prodigytech.jellybox", "JellyBox Player", "Music from your Jellyfin, Navidrome or Emby server", Shelf.MUSIC,
+            Source.GitHub("avdept/JellyBoxPlayer", arm64 = """jellybox-universal\.apk"""),
+            "109b7698d0d0b7c151ce3ebc41a27a8aa7c966049056c402ada9939471b5ce94",
+            mb = 100, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "io.github.hazymorning.klangbild", "Klangbild", "Shows the song playing at home, from your Home Assistant", Shelf.MUSIC,
+            Source.GitHub("hazymorning/Klangbild", arm64 = """klangbild\.apk"""),
+            "e3d57a179f6cf4b6841cb06302bcba7612ee72853f7f9006b09ee15d07f79740",
+            mb = 4, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.amalkrishna.books", "Books", "Audiobooks from your Audiobookshelf server", Shelf.MUSIC,
+            Source.GitHub("AmalkrishnaAS/tv-books", arm64 = """books-[0-9.]+\.apk"""),
+            "63cb5a872cd414ed0aa1019de16d4494ed93fab66db179b30eef4207ff1b4681",
+            mb = 1, also = listOf(Shelf.SERVER),
+        ),
         store("app.symfonik.music.player", "Symfonium", "Music from your Navidrome, Jellyfin or Plex server", Shelf.MUSIC, also = listOf(Shelf.SERVER)),
 
         StoreApp(
@@ -191,6 +232,12 @@ object Catalog {
             gh("ClassicOldSong/moonlight-android", "artemis-nonRoot_game-release.apk"),
             "d06f9a5fadeddef3910b1506e7a24d1c628ce42e72ba3660340dbb9f5dea81d6",
             mb = 12,
+        ),
+        StoreApp(
+            "com.nendo.argosy", "Argosy", "Old console games from your RomM server. Best with a gamepad", Shelf.GAMES,
+            Source.GitHub("rommapp/argosy-launcher", arm64 = """argosy-v[0-9.]+-arm64\.apk""", arm = """argosy-v[0-9.]+-arm32\.apk"""),
+            "3033353026d56a8f808bca5112a576f944a17aef25e2d0ed39b805f535f22e6d",
+            mb = 30, also = listOf(Shelf.SERVER),
         ),
         store("com.valvesoftware.steamlink", "Steam Link", "Play your Steam games on the TV", Shelf.GAMES),
         store("com.nvidia.geforcenow", "GeForce NOW", "Play PC games from Nvidia's servers", Shelf.GAMES),
@@ -269,6 +316,36 @@ object Catalog {
             "d374b8de5057013143c7d1515a015598c2df403be8160cae01a58c227e6e86aa",
             mb = 20, also = listOf(Shelf.SERVER),
         ),
+        StoreApp(
+            "com.iiordanov.freebVNC", "bVNC Free", "Your computer's screen on the TV, over VNC", Shelf.TOOLS,
+            Source.GitHub("iiordanov/remote-desktop-clients", arm64 = """freebVNC-v.*-arm64-v8a\.apk""", arm = """freebVNC-v.*-armeabi-v7a\.apk"""),
+            "8da46e51384bc994fc6ade6acae2a50a4ca9e451aad7a777c71ba1b2f8d7c9fe",
+            mb = 24, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.iiordanov.freeaRDP", "aRDP Free", "Use a Windows PC from the TV, over Remote Desktop", Shelf.TOOLS,
+            Source.GitHub("iiordanov/remote-desktop-clients", arm64 = """freeaRDP-v.*-arm64-v8a\.apk""", arm = """freeaRDP-v.*-armeabi-v7a\.apk"""),
+            "8da46e51384bc994fc6ade6acae2a50a4ca9e451aad7a777c71ba1b2f8d7c9fe",
+            mb = 33, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "de.blinkt.openvpn", "OpenVPN for Android", "Connects the TV to a VPN that uses OpenVPN, also your own", Shelf.TOOLS,
+            Source.GitHub("schwabe/ics-openvpn", arm64 = """ics-openvpn-[0-9.]+\.apk"""),
+            "b26483ea68fb0ab6cd51420c7e5e84bb28b980d87036222f6927b361c7cba902",
+            mb = 40, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.sshborg", "SSHBorg", "Type commands on your server, over SSH. Best with a keyboard", Shelf.TOOLS,
+            Source.FDroid("com.sshborg"),
+            "0c872c49e1a4b7873432ae4741cb78347d4b5d07d46a99f6b63f6734641abb82",
+            mb = 16, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.termux", "Termux", "A Linux terminal on the TV itself. Needs a keyboard", Shelf.TOOLS,
+            Source.FDroid("com.termux"),
+            "228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42",
+            mb = 114, also = listOf(Shelf.SERVER),
+        ),
 
         StoreApp(
             "com.neilturner.aerialviews", "Aerial Views", "Slow aerial films as a screensaver", Shelf.HOME,
@@ -306,6 +383,25 @@ object Catalog {
             "d3619f34b38a005ed05ad0305bde31af3c5cab3043c855de6fc704197a965f1b",
             mb = 50, also = listOf(Shelf.SERVER),
         ),
+        StoreApp(
+            "app.opah.tv", "Opah", "Your security cameras, live and recorded, from your Frigate server", Shelf.HOME,
+            Source.GitHub("VibeCodingAntagonist/opah-frigate-tv-app", arm64 = """opah-latest\.apk"""),
+            "fb7921827d842a78103a67f36f6504e10db790fcbc7499a2d4528908e56d44a2",
+            mb = 52, also = listOf(Shelf.SERVER),
+        ),
+        StoreApp(
+            "com.vladpen.cams", "Cams", "Live video from the network cameras in your home, no server needed", Shelf.HOME,
+            Source.FDroid("com.vladpen.cams"),
+            "0414f0f0ac5920da071c7c19fe8dfde5196e35b157ad41c7e7a145d0b2cdcf26",
+            mb = 52, also = listOf(Shelf.SERVER),
+        ),
+        store("dev.trooped.tvquickbars", "QuickBars", "Your Home Assistant buttons and cameras, on top of what you watch", Shelf.HOME, also = listOf(Shelf.SERVER)),
+        StoreApp(
+            "org.openhab.habdroid.beta", "openHAB Beta", "Your smart home from your openHAB server. The test edition", Shelf.HOME,
+            Source.FDroid("org.openhab.habdroid.beta"),
+            "34a2f6cbd525c8887a254d4594f6432368ebc2cee451d21e4f26825032efa6e6",
+            mb = 8, also = listOf(Shelf.SERVER),
+        ),
 
         StoreApp(
             "org.jellyfin.androidtv", "Jellyfin", "Your own films, shows and music from your server", Shelf.SERVER,
@@ -319,7 +415,21 @@ object Catalog {
             "e54fda99b452214b3522deb5de14e2dddc06da8de5db1fa7591dce2d80af96a8",
             mb = 42, also = listOf(Shelf.VIDEO),
         ),
+        StoreApp(
+            "org.moonfin.androidtv", "Moonfin", "One app for your Jellyfin, Emby and Plex servers", Shelf.SERVER,
+            Source.GitHub("Moonfin-Client/Moonfin-Core", arm64 = """Moonfin_Android_v.*\.apk"""),
+            "7d00411fa20a6fb82c0eddffb73daa91a101dbe5ccfb9387b720e836cf71d7a1",
+            mb = 156, also = listOf(Shelf.VIDEO),
+        ),
         store("com.plexapp.android", "Plex", "Your own films and shows from a Plex server", Shelf.SERVER, also = listOf(Shelf.VIDEO)),
+        store("com.edde746.plezy", "Plezy", "Your Plex, Jellyfin or Emby server, with its own player", Shelf.SERVER, also = listOf(Shelf.VIDEO)),
+        store("tv.emby.embyatv", "Emby", "Your own films and shows from an Emby server", Shelf.SERVER, also = listOf(Shelf.VIDEO)),
+        StoreApp(
+            "ca.devmesh.seerrtv", "SeerrTV", "Ask for films and shows on your Seerr, Jellyseerr or Overseerr server", Shelf.SERVER,
+            Source.GitHub("devmesh-git/seerrtv", arm64 = """SeerrTV-v[0-9.]+\.apk"""),
+            "5049b1d49dd740f41db54aaa9f0a62fc0802bee235279042ffb0a41101657157",
+            mb = 4, also = listOf(Shelf.VIDEO),
+        ),
 
         StoreApp(
             "org.fdroid.fdroid", "F-Droid", "A store with thousands of open-source apps", Shelf.STORES,
@@ -354,7 +464,7 @@ object Catalog {
         store("com.stremio.one", "Stremio", "One place for films and series"),
         store("com.aspiro.tidal", "TIDAL", "Music"),
         store("com.amazon.music.tv", "Amazon Music", "Music and podcasts"),
-        store("tv.emby.embyatv", "Emby", "Your own films and shows from an Emby server"),
+        store("com.getchannels.dvr.app", "Channels", "Live TV and recordings from your Channels DVR server"),
         store("com.apple.android.music", "Apple Music", "Music"),
         store("ar.tvplayer.tv", "TiviMate", "Plays TV channel lists from your provider"),
         store("psplay.grill.com", "PXPlay", "Play your PlayStation on the TV"),
@@ -368,4 +478,8 @@ object Catalog {
             listed = false, mb = 19,
         ),
     )
+
+    /** What one heading of Get apps shows: its own apps first, then the ones that belong there as well. */
+    fun on(shelf: String): List<StoreApp> = apps.filter { it.listed && (it.group == shelf || shelf in it.also) }
+        .sortedBy { if (shelf == Shelf.SERVER) Shelf.atHome.indexOf(it.group) else if (it.group == shelf) 0 else 1 }
 }

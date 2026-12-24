@@ -274,6 +274,7 @@ var standardKeyboards = map[string]bool{
 	"com.google.android.inputmethod.latin": true, // Gboard (phone and TV)
 	"com.google.android.leanback.ime":      true, // Leanback keyboard
 	"com.android.inputmethod.latin":        true, // AOSP keyboard
+	"org.tvfreedom.core":                   true, // ours, while a phone types
 }
 
 func componentPackage(c string) string {

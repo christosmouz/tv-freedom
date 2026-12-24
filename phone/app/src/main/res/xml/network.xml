@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A TV with tv-freedom answers in plain http, as it has no name that a certificate could be made out to. The app opens
+     no address outside the home, see Address.kt. Android cannot say "only at home" here. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

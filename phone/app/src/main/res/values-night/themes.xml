@@ -1,0 +1,9 @@
+<resources>
+    <!-- A dark theme by its parent too: that is how the TV's page learns that the phone is dark. -->
+    <style name="Theme.Phone" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/body</item>
+        <item name="android:colorAccent">#0A7AFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <color name="body">#3C3E45</color>
+</resources>

@@ -15,9 +15,13 @@
 package debloat
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+
+	"github.com/christosmouz/tv-freedom/installer/internal/known"
 )
 
 // Shell runs a shell command on the device.
@@ -33,10 +37,24 @@ type State struct {
 	Home string
 	// Homes are the enabled home screens, without the system fallback.
 	Homes []string
+	// SDK is the Android API level, 0 when the TV did not say.
+	SDK int
 	// IME is the package of the keyboard in use.
 	IME string
 	// Assistant is the package of the default assistant, if any.
 	Assistant string
+	// Screensaver is the package of the screensaver that is set and switched
+	// on. Empty when there is none, or the TV did not say.
+	Screensaver string
+	// Maker is the manufacturer the TV names. Empty when it did not say.
+	Maker string
+	// AppReturns is true when the tv-freedom app has shown, in this start of
+	// the TV, that its link comes back after a restart without a question.
+	// Only then can it bring Google's home screen back after an uninstall.
+	AppReturns bool
+	// AppAsks is true when the app has seen the opposite: after a restart the
+	// TV asked again whether it is allowed in.
+	AppAsks bool
 }
 
 const (
@@ -44,8 +62,18 @@ const (
 	cmdDisabled = "pm list packages -d"
 	cmdHomes    = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
 	cmdHome     = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+	cmdSDK      = "getprop ro.build.version.sdk"
 	cmdIME      = "settings get secure default_input_method"
 	cmdAssist   = "settings get secure assistant"
+	cmdDream    = "settings get secure screensaver_components"
+	cmdDreamOn  = "settings get secure screensaver_enabled"
+	cmdMaker    = "getprop ro.product.manufacturer"
+	cmdLink     = "cat /data/local/tmp/tvf-link 2>/dev/null || true" // written by the app, tv/CleanupEngine.kt
+	cmdBoot     = "settings get global boot_count"
+
+	// linkAsks is what the app writes there on a TV that asks after every
+	// restart. Otherwise it holds the number of the start it came back in.
+	linkAsks = "asks"
 )
 
 // fallbackHomes are placeholders Android shows when no real home screen is
@@ -54,6 +82,24 @@ var fallbackHomes = map[string]bool{
 	"com.android.tv.settings": true,
 	"com.android.settings":    true,
 	"android":                 false, // the chooser: a real home still exists behind it
+	setupWizard:               true,
+}
+
+// Google TV's setup wizard can answer Home when Google's own home screen is
+// off. On Android 14 owners report that it then crashes over and over, so
+// from there on Google's home screen is left on.
+const (
+	setupWizard = "com.google.android.tungsten.setupwraith"
+	googleHome  = "com.google.android.apps.tv.launcherx"
+	// The older name, which some TVs still carry beside the real one.
+	googleHomeStub = "com.google.android.tvlauncher"
+	ourHome        = "org.tvfreedom.core"
+)
+
+// homeIsWired reports whether turning p off can leave the TV crashing.
+// A TV that does not say its version is treated as one that can.
+func (st *State) homeIsWired(p string) bool {
+	return (p == googleHome || p == googleHomeStub) && (st.SDK == 0 || st.SDK >= 34)
 }
 
 var pkgName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$`)
@@ -94,14 +140,40 @@ func ReadState(sh Shell) (*State, error) {
 	if c := parseComponents(out); len(c) > 0 {
 		st.Home = c[0]
 	}
+	if out, err = sh.Shell(cmdSDK); err != nil {
+		return nil, fmt.Errorf("read the Android version: %w", err)
+	}
+	st.SDK, _ = strconv.Atoi(strings.TrimSpace(out))
 	// The keyboard and the assistant are guarded by name, so a plan is only
 	// made when both could be read. Guessing "none" here would let the
 	// keyboard in use be turned off.
 	if st.IME, err = readComponent(sh, cmdIME, "keyboard"); err != nil {
 		return nil, err
 	}
+	// The app's own stand-in, there only while a phone types. It hides which
+	// keyboard the TV really uses.
+	if st.IME == "org.tvfreedom.core" {
+		return nil, errors.New("somebody is typing on the TV from a phone, so nothing was planned: press a button on the TV's own remote and try again")
+	}
 	if st.Assistant, err = readComponent(sh, cmdAssist, "assistant"); err != nil {
 		return nil, err
+	}
+	// Not knowing either of these only keeps packages on.
+	if out, err = sh.Shell(cmdDreamOn); err == nil && strings.TrimSpace(out) != "0" {
+		if out, err = sh.Shell(cmdDream); err == nil {
+			first, _, _ := strings.Cut(strings.TrimSpace(out), ",")
+			st.Screensaver = componentPackage(first)
+		}
+	}
+	if out, err = sh.Shell(cmdMaker); err == nil {
+		st.Maker = strings.TrimSpace(out)
+	}
+	if link, err := sh.Shell(cmdLink); err == nil {
+		st.AppAsks = strings.TrimSpace(link) == linkAsks
+		if boot, err := sh.Shell(cmdBoot); err == nil {
+			n, err := strconv.Atoi(strings.TrimSpace(boot))
+			st.AppReturns = err == nil && n > 0 && strings.TrimSpace(link) == strconv.Itoa(n)
+		}
 	}
 	return st, nil
 }
@@ -203,6 +275,9 @@ var criticalPrefixes = []string{
 // IsCritical reports whether turning pkg off could leave the TV unusable.
 func IsCritical(pkg string) bool {
 	if critical[pkg] {
+		return true
+	}
+	if e, ok := known.Lookup(pkg); ok && e.Category == known.Keep {
 		return true
 	}
 	for _, p := range criticalPrefixes {

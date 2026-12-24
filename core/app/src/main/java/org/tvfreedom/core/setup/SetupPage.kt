@@ -1,7 +1,6 @@
 package org.tvfreedom.core.setup
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.ease
+import org.tvfreedom.core.ui.reads
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 
@@ -62,6 +63,8 @@ fun SetupPage(
     actions: List<Action>,
     startOnContent: Boolean = false,
     padContent: Boolean = true,
+    /** The page is only read, or has a button or two: it moves when large text does not fit. */
+    reads: Boolean = false,
     primary: FocusRequester = remember { FocusRequester() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -76,7 +79,7 @@ fun SetupPage(
         Spacer(Modifier.height(Tokens.Space.Xxs))
         Text(body, style = Tokens.Type.Headline.style(Tokens.Colors.LabelSecondary), modifier = side.widthIn(max = 760.dp))
         Spacer(Modifier.height(Tokens.Space.L))
-        Column(Modifier.weight(1f).then(if (padContent) side else Modifier), content = content)
+        Column(Modifier.weight(1f).then(if (padContent) side else Modifier).then(if (reads) Modifier.reads(RoundedCornerShape(Tokens.Radius.Card)) else Modifier), content = content)
         Spacer(Modifier.height(Tokens.Space.M))
         Row(
             side.focusProperties { enter = { primary } }.focusGroup(),
@@ -89,17 +92,13 @@ fun SetupPage(
     }
 }
 
+/** One piece for each page that asks something, filled up to where setup is. The phone shows the same line. */
 @Composable
 private fun Dots(progress: Progress, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.Xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.width(320.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.Xs)) {
         repeat(progress.count) { i ->
-            val width by animateDpAsState(if (i == progress.index) 24.dp else 8.dp, ease(Tokens.Motion.StandardMs), label = "dot")
-            Box(
-                Modifier
-                    .size(width = width, height = 8.dp)
-                    .clip(CircleShape)
-                    .background(if (i <= progress.index) Tokens.Colors.Label else Tokens.Colors.LabelTertiary.copy(alpha = 0.4f)),
-            )
+            val ink by animateColorAsState(if (i <= progress.index) Tokens.Colors.Label else Tokens.Colors.LabelTertiary.copy(alpha = 0.3f), ease(Tokens.Motion.StandardMs), label = "piece")
+            Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(ink))
         }
     }
 }
@@ -107,7 +106,7 @@ private fun Dots(progress: Progress, modifier: Modifier) {
 /** A round mark: ticked, or empty and waiting. [number] shows in it until it is ticked. */
 @Composable
 fun Tick(on: Boolean, dark: Boolean = false, number: Int? = null) {
-    val ink = if (dark) Tokens.Colors.Bg else Tokens.Colors.Label
+    val ink = if (dark) Tokens.Colors.OnHighlight else Tokens.Colors.Label
     val fill by animateColorAsState(if (on) Tokens.Colors.Protected else Color.Transparent, ease(Tokens.Motion.StandardMs), label = "tick")
     Box(
         Modifier

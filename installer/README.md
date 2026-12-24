@@ -44,7 +44,7 @@ Why it is safe on a TV you cannot reflash:
 
 - **Only known packages.** tvf touches a package only if its catalog names it. Anything else is left alone.
 - **Nothing is deleted.** Packages are turned off, which the same tool can always reverse. Each change is written down on your computer and on the TV before it is made. `tvf undo` only turns on what tvf turned off.
-- **Every run is a trial.** Before the first change, tvf starts a timer on the TV itself. Without `tvf confirm`, the TV turns everything back on when the timer ends, even if your computer is off. If the TV restarts mid-trial, the next tvf command finishes the job.
+- **Every run is a trial.** Before the first change, tvf starts a timer on the TV itself. Without `tvf confirm`, the TV turns everything back on when the timer ends, even if your computer is off. If the TV restarts mid-trial, the tv-freedom app on the TV finishes the job once it can reach the TV's debugging service. Without the app, the next tvf command does.
 - **The TV stays usable.** A home screen is turned off only if another one is installed. The keyboard, the remote service, the web engine and the installer are never touched.
 
 What gets turned off:
@@ -78,6 +78,8 @@ Tested on a real TV with WireGuard: the tunnel is up as soon as the TV turns on,
 
 - `category`: ads, acr (content recognition), telemetry, bloat, google, or `keep` for packages that must never be turned off.
 - `level`: standard, optional or degoogle.
+- `requires`: what must be there first, such as another home screen, assistant or screensaver.
+- `not_on`: makes it is never turned off on, because owners lost something they need.
 - `brands` and `source`: where it was seen, and a public page someone can check.
 - `reports`: how many owners' published lists turn it off.
 - `note`: what it does, in plain words.

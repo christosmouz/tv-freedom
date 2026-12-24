@@ -48,7 +48,7 @@ internal object Finder {
     private const val LISTEN_MS = 5000L
     private val ANNOUNCED = listOf("_http._tcp", "_https._tcp", "_home-assistant._tcp", "_plexmediasvr._tcp", "_mass._tcp")
 
-    /** Runs until everything has been tried, handing over each service as it is recognised. Null when the TV is on no home network. */
+    /** Runs until everything has been tried, handing over each service as it is recognized. Null when the TV is on no home network. */
     suspend fun look(context: Context, onProgress: (Float) -> Unit, onFound: (Candidate) -> Unit): Boolean = withContext(Dispatchers.IO) {
         val me = own(context) ?: return@withContext false
         val doors = Channel<Pair<String, String>>(Channel.UNLIMITED)
@@ -59,7 +59,7 @@ internal object Finder {
                 coroutineScope {
                     for ((address, hint) in doors) {
                         if (!tried.add(address)) continue
-                        launch { few.withPermit { recognise(address, hint)?.let { withContext(Dispatchers.Main) { onFound(it) } } } }
+                        launch { few.withPermit { recognize(address, hint)?.let { withContext(Dispatchers.Main) { onFound(it) } } } }
                     }
                 }
             }
@@ -227,11 +227,11 @@ internal object Finder {
         return url.toString().removeSuffix("/").removeSuffix("/index.html") to clean(tag("friendlyName"), 40)
     }
 
-    private fun recognise(address: String, hint: String): Candidate? {
+    private fun recognize(address: String, hint: String): Candidate? {
         val seen = Probe.look(address, quick = true)
         if (!seen.answered) return null
         val kind = Kinds.byId(seen.kind)
-        // Without a name there is nothing to recognise it by, and most such answers are no page at all.
+        // Without a name there is nothing to recognize it by, and most such answers are no page at all.
         val name = kind?.name ?: hint.ifEmpty { seen.title }.ifEmpty { return null }
         return Candidate(address, name, kind?.id.orEmpty())
     }

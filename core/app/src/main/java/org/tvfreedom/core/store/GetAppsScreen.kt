@@ -54,16 +54,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.TvApp
-import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.Glide
 import org.tvfreedom.core.ui.Glyphs
 import org.tvfreedom.core.ui.PageSwitch
+import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.TvfTextField
 import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 
@@ -87,8 +88,8 @@ private val HEADINGS = listOf(
     Heading(Shelf.GAMES, Glyphs.Gamepad, "From your PC, or right on the TV."),
     Heading(Shelf.BROWSERS, Glyphs.Globe, "For any website, on the big screen."),
     Heading(Shelf.TOOLS, Glyphs.Folder, "Move files, cast from a phone, connect to home."),
-    Heading(Shelf.HOME, Glyphs.Photos, "Photos, screensavers and your smart home."),
-    Heading(Shelf.SERVER, Glyphs.Server, "For films, music and photos you host yourself."),
+    Heading(Shelf.HOME, Glyphs.Photos, "Photos, cameras, screensavers and your smart home."),
+    Heading(Shelf.SERVER, Glyphs.Server, "For films, music, photos and more on your own server at home."),
     Heading(Shelf.STORES, Glyphs.Apps, "Stores with many more apps."),
     Heading(OPEN_SOURCE, Glyphs.Box, "Every app F-Droid lists as made for a TV. Not each one was tried."),
     Heading(SOURCES, Glyphs.Link, "Places you add yourself. tv-freedom does not check what is in them."),
@@ -221,7 +222,7 @@ private fun Pane(about: String, onTop: (Boolean) -> Unit, content: LazyListScope
     val top by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     LaunchedEffect(top) { onTop(top) }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(60.dp).padding(start = Tokens.Space.M, end = 190.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(60.dp.forText).padding(start = Tokens.Space.M, end = 190.dp), contentAlignment = Alignment.CenterStart) {
             Text(about, style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Glide(pivot = 0.38f) {
@@ -239,7 +240,7 @@ private fun Pane(about: String, onTop: (Boolean) -> Unit, content: LazyListScope
 @Composable
 private fun ShelfPane(name: String, installed: Map<String, TvApp>, back: Modifier, first: FocusRequester, onTop: (Boolean) -> Unit, onPress: (StoreApp) -> Unit) {
     val context = LocalContext.current
-    val list by produceState(Catalog.apps.filter { it.listed && (it.group == name || name in it.also) }.sortedBy { it.group != name }) {
+    val list by produceState(Catalog.on(name)) {
         if (name == OPEN_SOURCE) value = TvApps.load(context)
     }
     Pane(HEADINGS.first { it.name == name }.about, onTop) {
@@ -338,15 +339,15 @@ internal fun sourceLine(s: OwnerSource): String {
 private fun RailRow(h: Heading, current: Boolean, modifier: Modifier, onActive: () -> Unit, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(42.dp),
+        modifier = modifier.fillMaxWidth().height(42.dp.forText),
         shape = RoundedCornerShape(Tokens.Radius.Button),
         color = if (current) Tokens.Colors.Fill else Color.Transparent,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.03f,
         ring = false,
         onActive = onActive,
     ) { active ->
-        val ink = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
+        val ink = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
         Row(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.M), verticalAlignment = Alignment.CenterVertically) {
             TvfIcon(h.glyph, ink, 20.dp)
             Spacer(Modifier.width(Tokens.Space.S))
@@ -369,16 +370,16 @@ internal fun Title(text: String, top: Boolean) {
 internal fun ActionRow(title: String, detail: String, warn: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
+        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT.forText),
         shape = RoundedCornerShape(Tokens.Radius.Card),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.02f,
         ring = false,
     ) { active ->
-        val primary = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
+        val primary = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
         val secondary = when {
-            active -> Tokens.Colors.Bg.copy(alpha = 0.62f)
+            active -> Tokens.Colors.OnHighlightSecondary
             warn -> Tokens.Colors.Warning
             else -> Tokens.Colors.LabelSecondary
         }
@@ -396,15 +397,15 @@ internal fun StoreRow(app: StoreApp, installed: TvApp?, modifier: Modifier = Mod
     val update = Updates.available[app.pkg]
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
+        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT.forText),
         shape = RoundedCornerShape(Tokens.Radius.Card),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.02f,
         ring = false,
     ) { active ->
-        val primary = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
-        val secondary = if (active) Tokens.Colors.Bg.copy(alpha = 0.62f) else Tokens.Colors.LabelSecondary
+        val primary = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
+        val secondary = if (active) Tokens.Colors.OnHighlightSecondary else Tokens.Colors.LabelSecondary
         Row(
             Modifier.fillMaxSize().padding(start = Tokens.Space.M, end = Tokens.Space.L),
             verticalAlignment = Alignment.CenterVertically,
@@ -436,7 +437,7 @@ private fun Status(app: StoreApp, installed: Boolean, state: InstallState?, upda
         state is InstallState.Installing -> Lines("Installing")
         state is InstallState.Failed -> Text(
             state.reason,
-            style = Tokens.Type.Footnote.style(if (active) Tokens.Colors.Bg else Tokens.Colors.Warning),
+            style = Tokens.Type.Footnote.style(if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Warning),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
@@ -444,7 +445,7 @@ private fun Status(app: StoreApp, installed: Boolean, state: InstallState?, upda
         )
         update != null -> Lines("Update", "to ${update.latest}", if (active) primary else Tokens.Colors.Protected)
         installed -> Row(verticalAlignment = Alignment.CenterVertically) {
-            TvfIcon(Icons.Rounded.Check, if (active) Tokens.Colors.Bg else Tokens.Colors.Protected, 18.dp)
+            TvfIcon(Icons.Rounded.Check, if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Protected, 18.dp)
             Spacer(Modifier.width(Tokens.Space.Xs))
             Text(if (active) "Open" else "Installed", style = style.style(primary))
         }

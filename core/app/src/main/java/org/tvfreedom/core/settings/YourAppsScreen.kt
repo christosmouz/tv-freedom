@@ -38,12 +38,13 @@ import org.tvfreedom.core.ui.PageHeader
 import org.tvfreedom.core.ui.PageSwitch
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 
 /** What a press on an app does on the Your apps page. */
 private enum class Job(val title: String, val detail: String) {
-    Favorites("Favorites", "Picked apps sit in the top row of Home, in the order you pick them."),
+    Favorites("Favorites", "Picked apps sit in the top row of Home, in the order you pick them. To move an app, hold OK on it at Home."),
     Hide("Hide", "Hidden apps stay installed and keep working. They are just not on Home."),
     Uninstall("Uninstall", "Press an app to remove it and all its data."),
 }
@@ -93,14 +94,14 @@ private fun Tab(title: String, chosen: Boolean, modifier: Modifier, onChoose: ()
         modifier = modifier,
         shape = RoundedCornerShape(Tokens.Radius.Pill),
         color = if (chosen) Tokens.Colors.Fill else Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.05f,
         ring = false,
         onActive = onChoose,
     ) { active ->
-        Box(Modifier.height(ControlHeight).padding(horizontal = Tokens.Space.L), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(ControlHeight.forText).padding(horizontal = Tokens.Space.L), contentAlignment = Alignment.Center) {
             val color = when {
-                active -> Tokens.Colors.Bg
+                active -> Tokens.Colors.OnHighlight
                 chosen -> Tokens.Colors.Label
                 else -> Tokens.Colors.LabelSecondary
             }

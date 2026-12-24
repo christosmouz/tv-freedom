@@ -22,10 +22,7 @@ import org.tvfreedom.core.store.Source
 import org.tvfreedom.core.store.StoreApp
 import org.tvfreedom.core.tv.TvShell
 
-/** The pages of setup, in order. Saved by name, so setup carries on where it was after a restart. */
-enum class SetupStep { Welcome, You, Control, Phone, Uses, Apps, Server, Privacy, Done }
-
-/** What people watch and use on a TV. A choice only decides which apps the next page suggests, nothing else. */
+/** What people watch and use on a TV: the shelves of the page with apps. */
 enum class Use(val title: String, val detail: String, val packages: List<String> = emptyList()) {
     Streaming(
         "Streaming", "Netflix, Prime Video, Disney+ and others",
@@ -49,7 +46,7 @@ enum class Use(val title: String, val detail: String, val packages: List<String>
         listOf("io.github.jqssun.airplay", "org.localsend.localsend_app"),
     ),
     Files("Files and the web", "A video player and a browser", listOf("org.videolan.vlc", "com.phlox.tvwebbrowser", "com.lonelycatgames.Xplore")),
-    Server("My own server", "Only if you run one, such as Jellyfin or Plex"),
+    Server("Your own server", "Only if you run one, such as Jellyfin or Plex"),
 }
 
 /** The one app ticked before the owner has touched anything. The rest wait to be picked. */
@@ -57,25 +54,14 @@ private val TICKED = setOf("io.gh.reisxd.tizentube.cobalt")
 
 private const val AURORA = "com.aurora.store"
 
-/** The pages this owner sees. A page with nothing to offer them is left out. */
-fun setupSteps(uses: Set<Use>): List<SetupStep> = SetupStep.entries.filter {
-    when (it) {
-        SetupStep.Apps -> uses.any { use -> use.packages.isNotEmpty() }
-        SetupStep.Server -> Use.Server in uses
-        else -> true
-    }
-}
-
 class AppGroup(val title: String, val apps: List<StoreApp>)
 
 private fun catalog(packages: List<String>) = packages.mapNotNull { pkg -> Catalog.apps.firstOrNull { it.pkg == pkg } }
 
-/** The apps for [uses]: first the ones tv-freedom installs itself, then the ones only an app store has. */
-fun suggestedApps(uses: Set<Use>, storeOnTv: Boolean): List<AppGroup> {
-    val (closed, open) = catalog(Use.entries.filter { it in uses }.flatMap { it.packages }).partition { it.source is Source.Store }
-    val store = if (closed.isNotEmpty() && !storeOnTv) catalog(listOf(AURORA)) else emptyList()
-    return listOf(AppGroup("tv-freedom installs these", store + open), AppGroup("From the app store on this TV", closed)).filter { it.apps.isNotEmpty() }
-}
+/** Everything setup offers, a shelf for each use. A TV without an app store is offered one first, as many of these need it. */
+fun setupApps(storeOnTv: Boolean): List<AppGroup> =
+    (if (storeOnTv) emptyList() else listOf(AppGroup("An app store, for some of the others", catalog(listOf(AURORA))))) +
+        Use.entries.map { use -> AppGroup(use.title, if (use == Use.Server) serverApps(null).flatMap { it.apps } else catalog(use.packages)) }
 
 /** What people with a server at home use to reach it. [homeAssistant] comes from the F-Droid list. */
 fun serverApps(homeAssistant: StoreApp?): List<AppGroup> = listOf(
@@ -124,8 +110,8 @@ object SetupApps {
 
     fun ticked(app: StoreApp) = ticks[app.pkg] ?: (app.pkg in TICKED || app.pkg == AURORA)
 
-    fun toggle(app: StoreApp) {
-        ticks[app.pkg] = !ticked(app)
+    fun tick(app: StoreApp, on: Boolean) {
+        ticks[app.pkg] = on
     }
 
     fun storeOnTv(context: Context) =
@@ -170,7 +156,7 @@ object SetupApps {
         while (Installer.states[app.pkg].let { it != null && it !is InstallState.Failed }) delay(400)
     }
 
-    private fun here(context: Context, pkg: String) =
+    fun here(context: Context, pkg: String) =
         runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
 
     private const val MAX_WAIT = 10 * 60_000L

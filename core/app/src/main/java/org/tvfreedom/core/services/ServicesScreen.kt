@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import java.net.URI
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.tvfreedom.core.home.TvApp
@@ -62,9 +63,9 @@ import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.TvfTextField
 import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
-import java.net.URI
 
 private sealed interface View {
     data object Grid : View
@@ -153,7 +154,7 @@ private fun Tile(service: Service, modifier: Modifier, onClick: () -> Unit) {
     val pair = remember(service.name) { colours(service.name) }
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(116.dp),
+        modifier = modifier.fillMaxWidth().height(116.dp.forText),
         color = pair[0],
     ) {
         Column(

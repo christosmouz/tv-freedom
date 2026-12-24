@@ -64,6 +64,7 @@ import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.BigClock
 import org.tvfreedom.core.home.rememberNow
 import org.tvfreedom.core.ui.Backdrop
+import org.tvfreedom.core.ui.Effects
 import org.tvfreedom.core.ui.Inter
 import org.tvfreedom.core.ui.Looks
 import org.tvfreedom.core.ui.Tokens
@@ -97,6 +98,7 @@ class AmbientDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
     override fun onCreate() {
         super.onCreate()
+        Effects.measure(this)
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.CREATED
         media = NowPlaying(this)
@@ -107,23 +109,26 @@ class AmbientDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
         isInteractive = true // so the remote can drive playback
         isFullscreen = true
         window.setBackgroundDrawable(null) // the picture behind the clock covers it
-        val prefs = Prefs(this)
+        val prefs = Prefs.of(this)
+        Weather.refresh(prefs) // what is known already is there from the first picture on
         setContentView(
             ComposeView(this).apply {
                 setViewTreeLifecycleOwner(this@AmbientDream)
                 setViewTreeSavedStateRegistryOwner(this@AmbientDream)
-                setContent { TvfTheme { DreamScreen(prefs, media) } }
+                setContent { TvfTheme { Screensaver(prefs, media) } }
             },
         )
     }
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        showing = this
         registry.currentState = Lifecycle.State.RESUMED
         media.start()
     }
 
     override fun onDreamingStopped() {
+        showing = null
         media.stop()
         registry.currentState = Lifecycle.State.CREATED
         super.onDreamingStopped()
@@ -140,20 +145,43 @@ class AmbientDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE ->
                 return super.dispatchKeyEvent(event)
         }
-        val command = if (media.track == null) null else when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
-            -> Transport.Toggle
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> Transport.Next
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND -> Transport.Previous
-            else -> null
-        }
+        val command = media.commandFor(event)
         // Both halves of the press are swallowed, so it never reaches the app underneath.
         if (event.action == KeyEvent.ACTION_UP) {
             if (command != null) media.send(command) else finish()
         }
         return true
     }
+
+    companion object {
+        @Volatile private var showing: AmbientDream? = null
+
+        /** Whether this screensaver is what the TV shows now. */
+        val isShowing get() = showing != null
+
+        /**
+         * Ends the screensaver when a button has opened something. Since Android 14 it stays on top of whatever opens,
+         * and a button taken by [org.tvfreedom.core.home.HomeKeyService] never reaches it.
+         */
+        fun leave() { showing?.finish() }
+    }
+}
+
+/** What a button means while something is playing. Null when it means nothing, and then it wakes the TV. */
+internal fun NowPlaying.commandFor(event: KeyEvent): Transport? = if (track == null) null else when (event.keyCode) {
+    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
+    -> Transport.Toggle
+    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> Transport.Next
+    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND -> Transport.Previous
+    else -> null
+}
+
+/** The screensaver the owner chose. */
+@Composable
+internal fun Screensaver(prefs: Prefs, media: NowPlaying) {
+    val scene = Scene.byId(prefs.screensaver)
+    if (scene == Scene.Ambient) AmbientScreen(prefs, media) else SceneScreen(scene, prefs, media)
 }
 
 private val ClockStyle = TextStyle(
@@ -161,14 +189,14 @@ private val ClockStyle = TextStyle(
     fontSize = 96.sp,
     fontWeight = FontWeight.SemiBold,
     letterSpacing = (-2.5).sp,
-    color = Tokens.Colors.Label,
+    color = Tokens.Palettes.Home.Label,
 )
 
 @Composable
-private fun DreamScreen(prefs: Prefs, media: NowPlaying) {
+private fun AmbientScreen(prefs: Prefs, media: NowPlaying) {
     val now by rememberNow()
     val track = media.track
-    val weather = Weather.shown(now.time)
+    val weather = Weather.shown(now.time).takeIf { prefs.screensaverWeather }
     LaunchedEffect(Unit) {
         while (true) {
             Weather.refresh(prefs)
@@ -209,18 +237,20 @@ private fun DreamScreen(prefs: Prefs, media: NowPlaying) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Column {
-                BigClock(now, prefs.clock24, ClockStyle)
+                if (prefs.screensaverTime) BigClock(now, prefs.clock24, ClockStyle)
                 Row(Modifier.padding(start = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now),
-                        style = Tokens.Type.Title3.style(Tokens.Colors.LabelSecondary),
-                    )
+                    if (prefs.screensaverTime) {
+                        Text(
+                            SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now),
+                            style = Tokens.Type.Title3.style(Tokens.Colors.LabelSecondary),
+                        )
+                    }
                     AnimatedVisibility(weather != null, enter = fadeIn(ease(600)), exit = fadeOut(ease(600))) {
                         val kept = remember { arrayOfNulls<org.tvfreedom.core.weather.Report>(1) }
                         if (weather != null) kept[0] = weather
                         kept[0]?.let { w ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(Tokens.Space.L))
+                                if (prefs.screensaverTime) Spacer(Modifier.width(Tokens.Space.L))
                                 WeatherGlyph(w.code, w.isDay, 26.dp)
                                 Spacer(Modifier.width(Tokens.Space.Xs))
                                 Text(degrees(w.temp, prefs.fahrenheit), style = Tokens.Type.Title3.style(Tokens.Colors.LabelSecondary))
@@ -241,13 +271,13 @@ private fun DreamScreen(prefs: Prefs, media: NowPlaying) {
 }
 
 @Composable
-private fun NowPlayingCard(track: Track, last: Pair<Transport, Long>?) {
+internal fun NowPlayingCard(track: Track, last: Pair<Transport, Long>?, color: Color = Tokens.Colors.Glass) {
     val panel = RoundedCornerShape(Tokens.Radius.Panel)
     Row(
         Modifier
             .width(390.dp)
             .clip(panel)
-            .background(Tokens.Colors.Glass)
+            .background(color)
             .border(1.dp, Tokens.Colors.GlassStroke, panel)
             .padding(Tokens.Space.M),
         verticalAlignment = Alignment.CenterVertically,
@@ -257,7 +287,8 @@ private fun NowPlayingCard(track: Track, last: Pair<Transport, Long>?) {
             Image(track.art, null, Modifier.size(104.dp).clip(artShape), contentScale = ContentScale.Crop)
         } else {
             Box(Modifier.size(104.dp).clip(artShape).background(Tokens.Colors.Fill), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(28.dp)) { play(Tokens.Colors.LabelTertiary) }
+                val quiet = Tokens.Colors.LabelTertiary
+                Canvas(Modifier.size(28.dp)) { play(quiet) }
             }
         }
         Spacer(Modifier.width(Tokens.Space.M))

@@ -36,6 +36,16 @@ class ServicesTest {
         assertNull(Kinds.byTitle("Some router"))
         assertEquals("proxmox", Kinds.byPort(8006)?.id)
         assertNull(Kinds.byPort(443))
+        assertEquals("romm", Kinds.byTitle("RomM")?.id)
+        assertEquals("tvheadend", Kinds.byPort(9981)?.id)
+        assertNull(Kinds.byPort(8080))
+    }
+
+    @Test
+    fun everyKindOpensAppsTheCatalogHas() {
+        val known = org.tvfreedom.core.store.Catalog.apps.map { it.pkg } + "io.homeassistant.companion.android"
+        assertEquals(Kinds.all.size, Kinds.all.map { it.id }.toSet().size)
+        for (k in Kinds.all) assertTrue(k.name, known.containsAll(k.apps))
     }
 
     @Test

@@ -6,6 +6,8 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -46,16 +48,22 @@ object Assistant {
         loaded = true
     }
 
-    /** The address in use, to show back to the owner. The key is never shown again. */
+    /** The address in use, for the TV itself. It is never sent to a phone. */
     fun address(context: Context): String {
         load(context)
         return url
     }
 
-    /** A blank [newToken] keeps the key already set, so the address can be corrected by itself. */
+    /** Whether something listens where the assistant is said to be. Blocking, for two seconds at most. Nothing is sent. */
+    fun answers(): Boolean = ready && runCatching {
+        val at = URL(url)
+        Socket().use { it.connect(InetSocketAddress(at.host.trim('[', ']'), if (at.port > 0) at.port else at.defaultPort), 2_000) }
+    }.isSuccess
+
+    /** A blank [newUrl] or [newToken] keeps the one already set. Neither is shown again. */
     fun set(context: Context, newUrl: String, newToken: String) {
         load(context)
-        url = newUrl.trimEnd('/')
+        if (newUrl.isNotBlank()) url = newUrl.trimEnd('/')
         if (newToken.isNotBlank()) token = newToken
         prefs(context).edit().putString("url", url).putString("token", token).apply()
     }

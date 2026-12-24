@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tvfreedom.core.ui.PageHeader
 import org.tvfreedom.core.ui.Tokens
+import org.tvfreedom.core.ui.reads
 import org.tvfreedom.core.ui.style
 
 /** Shows what the report holds and where to read it from a phone or computer. */
@@ -52,7 +53,7 @@ fun ReportScreen(onDone: () -> Unit) {
             onAction = onDone,
         )
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.Xl),
+            Modifier.fillMaxWidth().weight(1f).reads(RoundedCornerShape(Tokens.Radius.Card)).padding(horizontal = Tokens.Space.SafeX, vertical = Tokens.Space.Xl),
             verticalArrangement = Arrangement.spacedBy(Tokens.Space.L),
         ) {
             val r = report

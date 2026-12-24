@@ -276,6 +276,7 @@ func cmdDebloat(verb string, args []string) error {
 		fmt.Println("  Happy:      tvf confirm")
 		fmt.Println("  Not happy:  tvf undo")
 		fmt.Println("If you do neither, the TV turns everything back on by itself when the trial ends.")
+		fmt.Println("If the TV restarts before that, run `tvf status`: it finishes putting everything back.")
 	default:
 		fmt.Printf("\n%d package(s) are off. `tvf undo` turns them back on.\n", len(res.Disabled))
 	}
@@ -351,7 +352,7 @@ func cmdJournal(verb string, args []string) error {
 		if err := eng.Confirm(); err != nil {
 			return err
 		}
-		fmt.Println("Kept. The timer is cancelled. `tvf undo` still reverts everything whenever you want.")
+		fmt.Println("Kept. The timer is canceled. `tvf undo` still reverts everything whenever you want.")
 		return nil
 	default: // undo
 		for _, p := range fs.Args() {

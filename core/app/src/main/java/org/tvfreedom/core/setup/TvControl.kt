@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import org.tvfreedom.core.home.HomeActivity
 import org.tvfreedom.core.home.HomeKeyService
 import org.tvfreedom.core.tv.Cleanup
+import org.tvfreedom.core.tv.Starts
 import org.tvfreedom.core.tv.TvShell
 
 /** What is true on this TV right now. Unknown counts as no. */
@@ -87,10 +88,11 @@ object TvControl {
     /**
      * Android's question was closed without Allow. The TV then keeps the link
      * waiting and does not ask again on it, so the app starts afresh. Setup
-     * comes back on the page it was on.
+     * comes back on the page it was on, and so does Settings.
      */
     fun startOver(context: Context) {
-        context.startActivity(Intent.makeRestartActivityTask(ComponentName(context, HomeActivity::class.java)))
+        Starts.onPurpose(context)
+        context.startActivity(Intent.makeRestartActivityTask(ComponentName(context, HomeActivity::class.java)).putExtra(HomeActivity.AT_CONTROL, true))
         Runtime.getRuntime().exit(0)
     }
 }

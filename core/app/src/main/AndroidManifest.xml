@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Turn on from the phone: a TV whose screen is off keeps answering a paired phone. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Uninstall apps: opens Android's own uninstall prompt. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
@@ -46,6 +48,7 @@
     </queries>
 
     <application
+        android:name=".TvfApp"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:banner="@drawable/banner"
@@ -136,6 +139,9 @@
             </intent-filter>
         </service>
 
+        <!-- The same screensaver, started from the picker on a TV whose own screensaver is another app. -->
+        <activity android:name=".dream.ScreensaverActivity" android:exported="true" android:theme="@style/Theme.Tvf" />
+
         <!-- Lets the screensaver see and control what is playing. It reads no
              notifications; Android ties media-session access to this role. -->
         <service
@@ -149,7 +155,7 @@
         </service>
 
         <!-- Opens this home screen when the remote's Home button is pressed, on TVs that keep the button for
-             their own home screen. Listens for that one key and reads nothing from the screen. -->
+             their own home screen. Listens for the remote's buttons and reads nothing from the screen. -->
         <service
             android:name=".home.HomeKeyService"
             android:exported="true"
@@ -159,6 +165,19 @@
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_key" />
+        </service>
+
+        <!-- The keyboard the TV uses while a paired phone types: it shows nothing on the TV. Chosen for that long
+             only, then the owner's own comes back. -->
+        <service
+            android:name=".remote.PhoneKeyboard"
+            android:exported="true"
+            android:label="Typing from the phone"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/phone_keyboard" />
         </service>
 
         <!-- Shows the photo or video a paired phone sent. Opened over the debugging link, so it is exported;

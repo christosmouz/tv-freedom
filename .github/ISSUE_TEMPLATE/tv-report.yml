@@ -49,5 +49,5 @@ body:
     attributes:
       label: The TV's report (optional)
       description: >
-        Settings, Tools, What's on this TV, or `tvf audit -json report.json`. Read it before you post it:
+        Settings, This TV, What's on this TV, or `tvf audit -json report.json`. Read it before you post it:
         it lists the model and the preinstalled packages, and no address, account or serial number.

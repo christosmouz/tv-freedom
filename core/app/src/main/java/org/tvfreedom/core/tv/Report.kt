@@ -4,12 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import org.json.JSONArray
 import org.tvfreedom.core.BuildConfig
-import java.net.Inet4Address
 import java.net.ServerSocket
 import java.net.Socket
 import java.text.SimpleDateFormat
@@ -82,20 +79,6 @@ fun buildReport(context: Context): Report {
         lines.forEach { appendLine(it) }
     }
     return Report(text, system.size, off, known, system.size - known)
-}
-
-/** The TV's address on the home network, or null when it has none. */
-fun lanAddress(context: Context): String? {
-    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
-    @Suppress("DEPRECATION")
-    val networks = cm.allNetworks.filter { n ->
-        val caps = cm.getNetworkCapabilities(n)
-        // A VPN's tunnel has an address too, but nothing at home can reach it.
-        caps != null && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
-    }
-    return networks.firstNotNullOfOrNull { n ->
-        cm.getLinkProperties(n)?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
-    }
 }
 
 /**

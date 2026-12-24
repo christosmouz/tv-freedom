@@ -106,10 +106,6 @@ object Mirror {
     @Synchronized
     fun leave(id: String) = viewers.filter { it.id == id }.forEach { drop(it) }
 
-    /** Ends every live picture, when the phones they went to are no longer welcome. */
-    @Synchronized
-    fun dropAll() = viewers.toList().forEach { drop(it) }
-
     private fun drop(v: Viewer) {
         v.gone = true
         v.hangUp()

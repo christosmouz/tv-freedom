@@ -41,6 +41,8 @@ type Step struct {
 	Category known.Category `json:"category"`
 	Level    known.Level    `json:"level"`
 	Note     string         `json:"note"`
+	// Breaks is what is known to stop with it. Empty when nothing is.
+	Breaks string `json:"breaks,omitempty"`
 	// Reports is how many owners' published lists for real TVs turn it off.
 	Reports int `json:"reports,omitempty"`
 }
@@ -120,7 +122,11 @@ func Build(st *State, opt Options) (*Plan, error) {
 			plan.AlreadyOff++
 			continue
 		}
-		step := Step{Package: e.Package, Category: e.Category, Level: e.Level, Note: e.Note, Reports: e.Reports}
+		if !e.Fits(st.Maker) {
+			plan.skip(e.Package, "owners of this make lost something they need without it")
+			continue
+		}
+		step := Step{Package: e.Package, Category: e.Category, Level: e.Level, Note: e.Note, Breaks: e.Breaks, Reports: e.Reports}
 		switch {
 		case e.Level == known.LevelDegoogle && opt.Mode != Degoogle:
 			continue
@@ -136,6 +142,9 @@ func Build(st *State, opt Options) (*Plan, error) {
 		case IsCritical(e.Package):
 			plan.skip(e.Package, "the TV needs it")
 			continue
+		case st.homeIsWired(e.Package):
+			plan.skip(e.Package, "on Android 14 and newer some TVs crash without it. It stays on")
+			continue
 		case e.Package == st.IME:
 			plan.skip(e.Package, "it is the keyboard in use")
 			continue
@@ -148,10 +157,11 @@ func Build(st *State, opt Options) (*Plan, error) {
 	for _, e := range candidates {
 		going[e.Package] = true
 	}
-	homeLeft := false
+	homeLeft, onlyOurs := false, true
 	for _, h := range st.Homes {
 		if !going[h] {
 			homeLeft = true
+			onlyOurs = onlyOurs && h == ourHome
 		}
 	}
 
@@ -160,6 +170,16 @@ func Build(st *State, opt Options) (*Plan, error) {
 		case "home":
 			if !homeLeft {
 				plan.skip(e.Package, "no other home screen is installed. Install tv-freedom first")
+				continue
+			}
+			// With only tv-freedom left, uninstalling it would leave a black
+			// screen, unless the app can always bring this one back.
+			if onlyOurs && !st.AppReturns && st.AppAsks {
+				plan.skip(e.Package, "it stays on. This TV asks again after every restart whether tv-freedom is allowed. Tick Always allow when it does")
+				continue
+			}
+			if onlyOurs && !st.AppReturns {
+				plan.skip(e.Package, "it can go after the next restart of this TV. Open tv-freedom once after it: the TV first has to let the app back in without asking")
 				continue
 			}
 		case "assistant":
@@ -173,6 +193,12 @@ func Build(st *State, opt Options) (*Plan, error) {
 				plan.skip(e.Package, "no other YouTube app is installed")
 				continue
 			}
+		case "screensaver":
+			d := st.Screensaver
+			if d == "" || d == e.Package || !st.Installed[d] || st.Disabled[d] {
+				plan.skip(e.Package, "no other screensaver is set, so the TV would be left without one")
+				continue
+			}
 		case "":
 		default:
 			// A condition this version does not know is a guard it cannot
@@ -180,7 +206,7 @@ func Build(st *State, opt Options) (*Plan, error) {
 			plan.skip(e.Package, "its catalog entry asks for a check this version of tvf does not know")
 			continue
 		}
-		plan.Steps = append(plan.Steps, Step{Package: e.Package, Category: e.Category, Level: e.Level, Note: e.Note, Reports: e.Reports})
+		plan.Steps = append(plan.Steps, Step{Package: e.Package, Category: e.Category, Level: e.Level, Note: e.Note, Breaks: e.Breaks, Reports: e.Reports})
 	}
 	sort.SliceStable(plan.Steps, func(i, j int) bool { return rank(plan.Steps[i]) < rank(plan.Steps[j]) })
 	return plan, nil
@@ -226,6 +252,9 @@ func (p *Plan) Text(w io.Writer) {
 		fmt.Fprintf(w, "Will turn off %d package(s) (%s mode):\n", len(p.Steps), p.Mode)
 		for _, s := range p.Steps {
 			fmt.Fprintf(w, "  %-10s %s\n             %s%s\n", s.Category, s.Package, s.Note, s.evidence())
+			if s.Breaks != "" {
+				fmt.Fprintf(w, "             What stops: %s\n", s.Breaks)
+			}
 		}
 	}
 	if p.AlreadyOff > 0 {

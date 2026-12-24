@@ -4,7 +4,7 @@ The most useful thing you can send is a report from your TV.
 
 ## Send a TV report
 
-1. Get the TV's report. On the TV: Settings, Tools, What's on this TV, then open the address it shows on a phone or computer. Or from a computer: `tvf audit -json report.json`.
+1. Get the TV's report. On the TV: Settings, This TV, What's on this TV, then open the address it shows on a phone or computer. Or from a computer: `tvf audit -json report.json`.
 2. [Open a TV report](../../issues/new/choose). Say which packages you turned off and whether everything still worked.
 
 Read the report before you post it. It lists the model and the preinstalled packages. It holds no address, account or serial number.

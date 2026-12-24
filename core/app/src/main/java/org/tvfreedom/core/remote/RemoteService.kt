@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import org.tvfreedom.core.tv.Cleanup
 import org.tvfreedom.core.tv.TvShell
 
 /**
@@ -32,19 +33,27 @@ class RemoteService : Service() {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, notice)
         }.onFailure { Log.w("tvf-remote", "could not stay in front: ${it.message}") }
         RemoteServer.start(this)
+        if (RemoteServer.running) Announce.start(this)
+        Standby.start(this)
         // Allowed before: get the key presser up now, so the first press is instant.
         if (TvShell.allowedBefore(this)) RemoteInput.wake(this)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        Announce.stop(this)
+        Standby.stop()
         RemoteServer.stop()
         super.onDestroy()
     }
 
-    /** Brings the remote and the cut-off back as soon as the TV has restarted, before Home is first shown. */
+    /**
+     * Brings the remote and the cut-off back as soon as the TV has restarted, before Home is first shown.
+     * A clean-up that is not finished goes on too, also when only its own alarm rang.
+     */
     class Boot : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            Cleanup.tend(context)
             if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
             runCatching { org.tvfreedom.core.shield.CutOff.sync(context) }
             sync(context)

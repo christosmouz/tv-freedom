@@ -36,14 +36,15 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.TvApp
-import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Backdrop
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.Looks
 import org.tvfreedom.core.ui.PageHeader
+import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.TvfIcon
 import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
 
@@ -55,12 +56,7 @@ fun CutOffScreen(apps: List<TvApp>, prefs: Prefs, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     val context = LocalContext.current
     val first = remember { FocusRequester() }
-    val found = remember { Trackers.found(context) }
-    val own = remember(apps) {
-        val listed = found.map { it.pkg }.toSet()
-        apps.filter { it.packageName !in listed }.mapNotNull { Trackers.of(context, it.packageName, it.label) }
-            .filter { it.pkg != context.packageName }
-    }
+    val (found, own) = remember(apps) { CutOff.list(context, apps.map { it.packageName to it.label }) }
     var problem by remember { mutableStateOf<String?>(null) }
 
     // Android asks the owner once before any app may act as the TV's VPN.
@@ -74,20 +70,11 @@ fun CutOffScreen(apps: List<TvApp>, prefs: Prefs, onDone: () -> Unit) {
     }
 
     fun toggle(c: Candidate) {
-        if (c.blocker != null) return
-        if (c.pkg !in prefs.cutOff && CutOff.otherVpn(context)) {
-            problem = "A VPN is connected. Android runs one at a time, so nothing can be cut off while it is on."
-            return
-        }
-        prefs.toggleCutOff(c.pkg)
-        val consent = VpnService.prepare(context)
-        if (consent == null) {
-            problem = null
-            CutOff.sync(context)
-        } else {
-            runCatching { ask.launch(consent) }.onFailure {
-                problem = "This TV has no screen for allowing it. Run tvf setup from a computer once."
-            }
+        problem = when (val answer = CutOff.choose(context, c, c.pkg !in prefs.cutOff, canAsk = true)) {
+            CutOff.Answer.Done -> null
+            CutOff.Answer.NotPossible -> return
+            CutOff.Answer.VpnInUse -> answer.text
+            CutOff.Answer.AskAndroid -> runCatching { VpnService.prepare(context)?.let(ask::launch) }.fold({ null }, { "This TV has no screen for allowing it. Run tvf setup from a computer once." })
         }
     }
 
@@ -149,15 +136,15 @@ private fun CutOffRow(c: Candidate, cut: Boolean, modifier: Modifier, onClick: (
     val tried = CutOff.attempts[c.pkg]
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
+        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT.forText),
         shape = RoundedCornerShape(Tokens.Radius.Card),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.02f,
         ring = false,
     ) { active ->
-        val primary = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
-        val secondary = if (active) Tokens.Colors.Bg.copy(alpha = 0.62f) else Tokens.Colors.LabelSecondary
+        val primary = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
+        val secondary = if (active) Tokens.Colors.OnHighlightSecondary else Tokens.Colors.LabelSecondary
         Row(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.L), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(c.name, style = Tokens.Type.Headline.style(primary), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -178,7 +165,7 @@ private fun CutOffRow(c: Candidate, cut: Boolean, modifier: Modifier, onClick: (
                 when (state) {
                     null -> Text("Not possible", style = Tokens.Type.Callout.style(secondary))
                     true -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        TvfIcon(Icons.Rounded.Check, if (active) Tokens.Colors.Bg else Tokens.Colors.Protected, 18.dp)
+                        TvfIcon(Icons.Rounded.Check, if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Protected, 18.dp)
                         Spacer(Modifier.width(Tokens.Space.Xs))
                         Text("Cut off", style = Tokens.Type.Callout.style(primary))
                     }

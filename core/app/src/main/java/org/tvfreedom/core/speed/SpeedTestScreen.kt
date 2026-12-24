@@ -33,20 +33,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import java.util.Locale
+import kotlin.math.log10
 import kotlinx.coroutines.delay
 import org.tvfreedom.core.ui.DisplayStyle
 import org.tvfreedom.core.ui.Effects
 import org.tvfreedom.core.ui.PageHeader
 import org.tvfreedom.core.ui.PageSettledMs
 import org.tvfreedom.core.ui.Swap
-import org.tvfreedom.core.ui.fades
 import org.tvfreedom.core.ui.Tokens
-import org.tvfreedom.core.ui.ease
 import org.tvfreedom.core.ui.TvfButton
+import org.tvfreedom.core.ui.ease
+import org.tvfreedom.core.ui.fades
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
-import java.util.Locale
-import kotlin.math.log10
 
 /** How fast the TV's connection is. Starts as soon as it opens. */
 @Composable
@@ -122,14 +123,15 @@ private fun Dial(speed: () -> Double, caption: String, live: Boolean) {
     // Counting up means shaping new digits on every frame. A slow TV shows each reading as it comes.
     val number = animateFloatAsState(mbps.toFloat(), if (Effects.simple) snap() else ease(if (live) 240 else Tokens.Motion.SlowMs), label = "number")
     val numberShown by animateFloatAsState(if (mbps > 0.0) 1f else 0.25f, ease(Tokens.Motion.StandardMs), label = "shown")
+    val colors = Tokens.Colors
     Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
             val stroke = 10.dp.toPx()
             val inset = Offset(stroke / 2, stroke / 2)
             val box = Size(size.width - stroke, size.height - stroke)
-            drawArc(Tokens.Colors.Fill, 135f, 270f, false, inset, box, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(colors.Fill, 135f, 270f, false, inset, box, style = Stroke(stroke, cap = StrokeCap.Round))
             if (fill > 0.002f) {
-                drawArc(Tokens.Colors.Label, 135f, 270f * fill, false, inset, box, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(colors.Label, 135f, 270f * fill, false, inset, box, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -163,7 +165,7 @@ private fun Result(label: String, value: String?, unit: String, measuring: Boole
             label,
             style = Tokens.Type.Callout.style(if (measuring || value != null) Tokens.Colors.LabelSecondary else Tokens.Colors.LabelTertiary),
         )
-        Box(Modifier.height(44.dp), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.height(44.dp.forText), contentAlignment = Alignment.BottomStart) {
             Swap(value) { v ->
                 if (v != null) {
                     Row(verticalAlignment = Alignment.Bottom) {

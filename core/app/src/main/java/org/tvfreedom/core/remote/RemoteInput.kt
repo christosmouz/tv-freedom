@@ -72,6 +72,11 @@ object RemoteInput {
         scope.launch { start(ctx) }
     }
 
+    /** For a phone that looks in: with the link already up, its first press should not have to wait. Asks nothing on the TV. */
+    fun beReady(context: Context) {
+        if (stream == null && !starting.isLocked && TvShell.state == TvShell.State.Ready) wake(context)
+    }
+
     private fun write(line: String): Boolean = synchronized(this) {
         val s = stream ?: return false
         try {
@@ -132,9 +137,9 @@ object RemoteInput {
     private val BUTTONS = setOf("click", "down", "up", "show", "hide", "alive")
 
     /** Runs one shell command, for starting an app or opening a link. */
-    suspend fun shell(context: Context, command: String): Boolean {
+    suspend fun shell(context: Context, command: String, long: Boolean = false): Boolean {
         if (TvShell.connect(context) != TvShell.State.Ready) return false
-        return TvShell.run(command).ok
+        return (if (long) TvShell.runLong(command) else TvShell.run(command)).ok
     }
 }
 

@@ -1,5 +1,6 @@
 package org.tvfreedom.core.weather
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,18 +28,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import android.util.Log
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.rememberNow
+import org.tvfreedom.core.settings.Choices
 import org.tvfreedom.core.ui.DisplayStyle
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.PageHeader
@@ -45,11 +49,11 @@ import org.tvfreedom.core.ui.Swap
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.TvfButton
 import org.tvfreedom.core.ui.TvfTextField
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.pointerInUse
+import org.tvfreedom.core.ui.reads
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 
 /** The weather for the owner's town, and the place to pick that town. */
@@ -59,6 +63,7 @@ fun WeatherScreen(prefs: Prefs, onDone: () -> Unit) {
     // Back from the town list returns to the weather, if there is any to return to.
     BackHandler { if (picking && prefs.weatherPlace != null) picking = false else onDone() }
     val place = prefs.weatherPlace
+    val choices = Choices.of(LocalContext.current)
 
     Column(Modifier.fillMaxSize().padding(top = Tokens.Space.SafeY, bottom = Tokens.Space.SafeY)) {
         PageHeader(
@@ -75,8 +80,7 @@ fun WeatherScreen(prefs: Prefs, onDone: () -> Unit) {
             if (pick) {
                 TownPicker(
                     onPick = {
-                        prefs.updateWeatherPlace(it)
-                        Weather.refresh(prefs, force = true)
+                        choices.moveTo(it)
                         picking = false
                     },
                 )
@@ -85,8 +89,7 @@ fun WeatherScreen(prefs: Prefs, onDone: () -> Unit) {
                     prefs = prefs,
                     onChange = { picking = true },
                     onOff = {
-                        prefs.updateWeatherPlace(null)
-                        Weather.refresh(prefs)
+                        choices.moveTo(null)
                         onDone()
                     },
                 )
@@ -106,7 +109,7 @@ private fun ReportView(prefs: Prefs, onChange: () -> Unit, onOff: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.SafeX)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
-            Swap(report) { r ->
+            Swap(report, Modifier.reads(RoundedCornerShape(Tokens.Radius.Card))) { r ->
                 if (r == null) {
                     Text(
                         if (Weather.failed) "The weather service did not answer. It will be tried again." else "Getting the weather",
@@ -136,7 +139,7 @@ private fun ReportView(prefs: Prefs, onChange: () -> Unit, onOff: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.S)) {
             TvfButton("Change town", onChange, Modifier.focusRequester(first))
-            TvfButton(if (prefs.fahrenheit) "Use °C" else "Use °F", { prefs.updateFahrenheit(!prefs.fahrenheit) })
+            TvfButton(if (prefs.fahrenheit) "Use °C" else "Use °F", Choices.of(LocalContext.current).units::next)
             TvfButton("Turn off", onOff)
             Spacer(Modifier.weight(1f))
             // The forecast is theirs, under CC BY 4.0, which asks for this line.
@@ -150,7 +153,7 @@ private fun DayCard(day: Day, fahrenheit: Boolean) {
     val shape = RoundedCornerShape(Tokens.Radius.Card)
     Column(
         Modifier
-            .width(116.dp)
+            .width(116.dp.forText)
             .clip(shape)
             .background(Tokens.Colors.Glass)
             .border(1.dp, Tokens.Colors.GlassStroke, shape)
@@ -254,10 +257,10 @@ private fun Note(text: String) {
 private fun TownRow(place: Place, modifier: Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().height(56.dp.forText),
         shape = RoundedCornerShape(Tokens.Radius.Button),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.03f,
         ring = false,
     ) { active ->
@@ -267,14 +270,14 @@ private fun TownRow(place: Place, modifier: Modifier, onClick: () -> Unit) {
         ) {
             Text(
                 place.name,
-                style = Tokens.Type.Headline.style(if (active) Tokens.Colors.Bg else Tokens.Colors.Label),
+                style = Tokens.Type.Headline.style(if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (place.region.isNotBlank()) {
                 Text(
                     place.region,
-                    style = Tokens.Type.Footnote.style(if (active) Tokens.Colors.Bg.copy(alpha = 0.62f) else Tokens.Colors.LabelSecondary),
+                    style = Tokens.Type.Footnote.style(if (active) Tokens.Colors.OnHighlightSecondary else Tokens.Colors.LabelSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Finding the TV on the home network and talking to it. The app itself never connects to anything else. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The small tick under the finger. It can be turned off in the app. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Hold to talk to your own assistant, on a TV with tv-freedom that has one. Asked the first time the button is held. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- The phone's own voice, for replies read aloud. -->
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.Phone">
+        <!-- The page comes from the TV, and nobody else is told about it. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Share, in any other app: a link, a photo or a video goes to the TV. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <!-- "Open in the app" on the TV's page, in this phone's browser. See Invitation. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tvfremote" android:host="join" />
+            </intent-filter>
+        </activity>
+
+        <!-- The icons of the TV's apps on this phone's home screen start here. No other app can. -->
+        <activity-alias android:name=".AppIcon" android:targetActivity=".MainActivity" android:exported="false" />
+    </application>
+</manifest>

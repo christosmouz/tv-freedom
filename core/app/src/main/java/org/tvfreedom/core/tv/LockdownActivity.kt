@@ -14,6 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.tvfreedom.core.home.HomeActivity
+import org.tvfreedom.core.ui.PageColors
+import org.tvfreedom.core.ui.pagesFor
+import org.tvfreedom.core.ui.veilOf
 import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.TvApp
 import org.tvfreedom.core.home.loadApps
@@ -32,22 +36,27 @@ class LockdownActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = Prefs(this)
+        val prefs = Prefs.of(this)
         setContent {
-            TvfTheme {
-                Backdrop(Looks.byId(prefs.look)) {
-                    var page by remember { mutableStateOf(Page.Lockdown) }
+            TvfTheme(prefs.textSize.factor) {
+                var page by remember { mutableStateOf(Page.Lockdown) }
+                Backdrop(Looks.byId(prefs.look), veil = veilOf(pagesFor(prefs, page))) {
                     PageSwitch(page, Modifier.fillMaxSize(), back = { _, to -> to == Page.Lockdown }) { shown ->
-                        when (shown) {
+                        PageColors(pagesFor(prefs, shown)) { when (shown) {
                             Page.Lockdown -> LockdownScreen(resumes, { page = Page.Cleanup }, { page = Page.CutOff }, ::finish)
-                            Page.Cleanup -> CleanupScreen { page = Page.Lockdown }
+                            Page.Cleanup -> CleanupScreen(
+                                onDone = { page = Page.Lockdown },
+                                // Home, and the page that asks the TV for its yes, belong to the other window.
+                                onHome = { startActivity(Intent(this@LockdownActivity, HomeActivity::class.java).addCategory(Intent.CATEGORY_HOME)); finish() },
+                                onControl = { HomeActivity.openControl(this@LockdownActivity); finish() },
+                            )
                             Page.CutOff -> {
                                 val apps by produceState(emptyList<TvApp>()) {
                                     value = withContext(Dispatchers.Default) { loadApps(this@LockdownActivity) }
                                 }
                                 CutOffScreen(apps, prefs) { page = Page.Lockdown }
                             }
-                        }
+                        } }
                     }
                 }
             }

@@ -3,9 +3,8 @@ package org.tvfreedom.core.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,23 +23,23 @@ import androidx.tv.material3.Text
 fun ListRow(title: String, detail: String, status: String, modifier: Modifier = Modifier, warn: Boolean = false, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(64.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp.forText),
         shape = RoundedCornerShape(Tokens.Radius.Card),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.02f,
         ring = false,
     ) { active ->
-        val primary = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
+        val primary = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
         val secondary = when {
-            active -> Tokens.Colors.Bg.copy(alpha = 0.62f)
+            active -> Tokens.Colors.OnHighlightSecondary
             warn -> Tokens.Colors.Warning
             else -> Tokens.Colors.LabelSecondary
         }
-        Row(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.L), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = Tokens.Space.L, vertical = Tokens.Space.Xs), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = Tokens.Type.Headline.style(primary), maxLines = 1)
-                if (detail.isNotEmpty()) Text(detail, style = Tokens.Type.Footnote.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (detail.isNotEmpty()) Text(detail, style = Tokens.Type.Footnote.style(secondary), maxLines = oneLine(), overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(Tokens.Space.L))
             Swap(status, contentAlignment = Alignment.CenterEnd) { Text(it, style = Tokens.Type.Callout.style(secondary), maxLines = 1, overflow = TextOverflow.Ellipsis) }

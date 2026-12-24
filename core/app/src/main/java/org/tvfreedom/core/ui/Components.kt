@@ -1,94 +1,104 @@
 package org.tvfreedom.core.ui
 
-import androidx.compose.animation.animateColorAsState
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.HoverInteraction
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.tv.material3.Text
+import kotlin.math.roundToInt
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** How lit up a surface is. One of these stands in for a set of animations per surface, which add up in a long list. */
 @Stable
@@ -143,6 +153,7 @@ class SurfaceMotion {
  * All of that happens while drawing. Nothing is laid out again, and what is on
  * the surface is only rebuilt when it turns active or stops being so.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FocusSurface(
     onClick: () -> Unit,
@@ -154,6 +165,8 @@ fun FocusSurface(
     ring: Boolean = true,
     /** Cast a shadow when active. Only for opaque surfaces: a shadow shows through glass. */
     lift: Boolean = false,
+    /** What holding OK, a finger or the mouse button does. Without it a hold is a press. */
+    onHold: (() -> Unit)? = null,
     onActive: () -> Unit = {},
     /** Runs when the highlight lands, and stops if the surface goes away. */
     onFocused: suspend () -> Unit = {},
@@ -166,6 +179,8 @@ fun FocusSurface(
     // Words change colour halfway, when the plate under them does. Any sooner and they are white on white for a moment.
     val lit by remember(motion) { derivedStateOf { motion.light.value > 0.5f } }
     motion.activeScale = activeScale
+    val ringColor = Tokens.Colors.FocusRing
+    LaunchedEffect(activeScale) { if (motion.active && motion.scale.targetValue != activeScale) motion.scale.animateTo(activeScale, focusSpring()) }
     LaunchedEffect(interaction) { motion.follow(interaction, { currentOnActive() }, { currentOnFocused() }) }
 
     val look = if (ring) {
@@ -187,7 +202,7 @@ fun FocusSurface(
                     val fill = if (activeColor == color) color else lerp(color, activeColor, lit)
                     if (fill.alpha > 0f) drawRect(fill)
                     drawContent()
-                    if (lit > 0f) drawOutline(outline, Tokens.Colors.FocusRing, alpha = lit, style = stroke)
+                    if (lit > 0f) drawOutline(outline, ringColor, alpha = lit, style = stroke)
                 }
             }
     } else {
@@ -204,9 +219,38 @@ fun FocusSurface(
             }
     }
     Box(
-        modifier.then(look).clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier.then(look).then(
+            if (onHold == null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            else Modifier.okHeld(onClick, onHold).combinedClickable(interactionSource = interaction, indication = null, onLongClick = onHold, onClick = onClick),
+        ),
         content = { content(lit) },
     )
+}
+
+/** Tells a held OK from a pressed one. Compose itself does that only for a finger and a mouse. */
+@Composable
+private fun Modifier.okHeld(onClick: () -> Unit, onHold: () -> Unit): Modifier {
+    val click by rememberUpdatedState(onClick)
+    val hold by rememberUpdatedState(onHold)
+    val pressed = remember { BooleanArray(2) } // OK went down here, and it was held
+    return onPreviewKeyEvent { e ->
+        if (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter && e.key != Key.ButtonA) return@onPreviewKeyEvent false
+        val k = e.nativeKeyEvent
+        if (e.type == KeyEventType.KeyDown) {
+            if (k.repeatCount == 0) {
+                pressed[0] = true
+                pressed[1] = false
+            } else if (pressed[0] && !pressed[1] && (k.isLongPress || k.eventTime - k.downTime >= 400)) {
+                pressed[1] = true
+                hold()
+            }
+        } else if (e.type == KeyEventType.KeyUp) {
+            val short = pressed[0] && !pressed[1] && !k.isCanceled
+            pressed[0] = false
+            if (short) click()
+        }
+        true
+    }
 }
 
 /**
@@ -257,13 +301,13 @@ fun TvfButton(
         modifier = modifier,
         shape = RoundedCornerShape(Tokens.Radius.Pill),
         color = Tokens.Colors.Fill,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.05f,
         ring = false,
     ) { active ->
-        val content = if (active) Tokens.Colors.Bg else Tokens.Colors.Label
+        val content = if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label
         Row(
-            Modifier.height(ControlHeight).padding(horizontal = Tokens.Space.L),
+            Modifier.height(ControlHeight.forText).padding(horizontal = Tokens.Space.L),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -286,7 +330,8 @@ fun PageHeader(title: String, detail: String, action: String, onAction: () -> Un
             Text(title, style = Tokens.Type.LargeTitle.style(), maxLines = 1, modifier = Modifier.weight(1f))
             TvfButton(action, onAction)
         }
-        Text(detail, style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary))
+        // Large text makes the button taller, so the words stop before it.
+        Text(detail, style = Tokens.Type.Callout.style(Tokens.Colors.LabelSecondary), modifier = Modifier.padding(end = if (oneLine() > 1) 112.dp else 0.dp))
     }
 }
 
@@ -301,14 +346,14 @@ fun TvfIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifie
         modifier = modifier.size(ControlHeight),
         shape = CircleShape,
         color = Tokens.Colors.Fill,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.12f,
         ring = false,
     ) { active ->
         Image(
             rememberVectorPainter(icon),
             contentDescription = label,
-            colorFilter = ColorFilter.tint(if (active) Tokens.Colors.Bg else Tokens.Colors.Label),
+            colorFilter = ColorFilter.tint(if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label),
             modifier = Modifier.align(Alignment.Center).size(20.dp),
         )
     }
@@ -374,15 +419,18 @@ fun TvfIcon(icon: ImageVector, tint: Color, size: Dp, modifier: Modifier = Modif
 
 
 /** The one very large number a page is about: a temperature, a speed. */
-val DisplayStyle = TextStyle(
-    fontFamily = Inter,
-    fontSize = 88.sp,
-    fontWeight = FontWeight.SemiBold,
-    letterSpacing = (-2.5).sp,
-    color = Tokens.Colors.Label,
-)
+val DisplayStyle: TextStyle
+    @Composable @ReadOnlyComposable
+    get() = TextStyle(
+        fontFamily = Inter,
+        fontSize = 88.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-2.5).sp,
+        color = Tokens.Colors.Label,
+    )
 
 /** One line of text to type into. The ring lights up while it has the highlight. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TvfTextField(
     value: String,
@@ -393,6 +441,8 @@ fun TvfTextField(
     action: ImeAction = ImeAction.Done,
     /** For a web address: the keyboard then shows the keys for one and starts with small letters. */
     address: Boolean = false,
+    /** For a key: the keyboard neither suggests nor remembers it. It stays readable, because it is typed with a remote. */
+    secret: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -403,12 +453,32 @@ fun TvfTextField(
         label = "stroke",
     )
     val focus = LocalFocusManager.current
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
+    // The cursor starts behind what is there already, so more can be typed and what is there can be deleted.
+    var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (typed.text == value) typed else TextFieldValue(value, TextRange(value.length))
+    val newest = rememberUpdatedState(Triple(value, onChange, onDone))
+    val field = remember {
+        object : PhoneTyping.Field {
+            override fun add(text: String) = newest.value.let { (now, change) -> change(now + text) }
+            override fun delete() = newest.value.let { (now, change) -> change(now.dropLast(if (now.length > 1 && now.last().isLowSurrogate()) 2 else 1)) }
+            override fun done() = newest.value.third()
+        }
+    }
+    DisposableEffect(focused) {
+        if (focused) PhoneTyping.open(field, org.tvfreedom.core.remote.RemoteServer.pressedJustNow())
+        onDispose { PhoneTyping.close(field) }
+    }
+    val phone = PhoneTyping.led
+    // While a phone types, the field takes no keyboard of the TV's.
+    InterceptPlatformTextInput(remember(phone) {
+        PlatformTextInputInterceptor { request, next -> if (phone) awaitCancellation() else next.startInputMethod(request) }
+    }) { BasicTextField(
+        value = shown,
+        onValueChange = { typed = it; if (it.text != value) onChange(it.text) },
         // A text field keeps the remote's up and down for itself, which on a TV leaves no way
         // out of it. One line has nowhere to move a cursor up or down to, so they move the highlight.
         modifier = modifier.width(420.dp).onPreviewKeyEvent { e ->
+            if (phone && e.type == KeyEventType.KeyDown && !org.tvfreedom.core.remote.RemoteServer.pressedJustNow()) PhoneTyping.remoteTakesOver()
             val to = when (e.key) {
                 Key.DirectionDown -> FocusDirection.Down
                 Key.DirectionUp -> FocusDirection.Up
@@ -425,9 +495,9 @@ fun TvfTextField(
         interactionSource = interaction,
         // Names and towns are not dictionary words, so the keyboard does not correct them.
         keyboardOptions = KeyboardOptions(
-            capitalization = if (address) KeyboardCapitalization.None else KeyboardCapitalization.Words,
+            capitalization = if (address || secret) KeyboardCapitalization.None else KeyboardCapitalization.Words,
             autoCorrectEnabled = false,
-            keyboardType = if (address) KeyboardType.Uri else KeyboardType.Text,
+            keyboardType = if (secret) KeyboardType.Password else if (address) KeyboardType.Uri else KeyboardType.Text,
             imeAction = action,
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }, onSearch = { onDone() }),
@@ -444,5 +514,5 @@ fun TvfTextField(
                 inner()
             }
         },
-    )
+    ) }
 }

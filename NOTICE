@@ -28,3 +28,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The phone app (phone/) reuses code from Libremote for Android TV,
+https://github.com/sonalder-darlene/libremote-android-tv, commit
+20ede8787d6d1e75a592d63503654f535d0469bc, Copyright the Libremote authors,
+licensed under the GNU General Public License, version 3 only. The text of
+that licence is in LICENSE. Under phone/app/src/main/java/org/tvfreedom/phone/
+these files come from it, each changed for this project in December 2026:
+
+- protocol/ClientIdentity.kt, KeyCodes.kt, Pairing.kt, Proto.kt, Remote.kt,
+  RemoteConnection.kt and Tls.kt, from its protocol/ module
+- tv/IdentityStore.kt, tv/Vault.kt and tv/Finder.kt, from its app/ module
+
+The changes: features this app does not use are gone, a connection sends what
+is left before it closes, a link that breaks during the handshake is no longer
+taken for a refusal, and the TV's echo of typed text no longer disturbs fast
+typing. How the protocol works is described in that project's PROTOCOL.md.
+
+androidtvremote2, https://github.com/tronikos/androidtvremote2 (Apache License
+2.0), was read to compare the protocol. None of its code is included.
+
+The phone app's letters are Inter, under the SIL Open Font License 1.1, in
+design/Inter-OFL-LICENSE.txt.

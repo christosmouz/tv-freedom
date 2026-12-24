@@ -20,6 +20,17 @@ const (
 	listFile  = "/data/local/tmp/tvf-disabled" // packages tvf turned off
 )
 
+// Next to trialFile, every trial has a file of its own that names its
+// packages. While it is there, nobody has said keep. The trial's timer goes by
+// this file alone, so a second trial cannot end the first, and the TV app
+// finishes a trial whose timer a restart took away.
+func openFile(id string) string { return trialFile + "-" + id }
+
+const (
+	cmdList   = "cat " + listFile + " 2>/dev/null || true"
+	cmdTrials = "for f in " + trialFile + `-*; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; true`
+)
+
 // Engine applies and reverts plans on one TV.
 type Engine struct {
 	Sh      Shell
@@ -85,7 +96,9 @@ var ErrTrialRunning = errors.New("an earlier change is still on trial: run `tvf 
 //
 // With trial > 0 the TV is first given a timer that turns everything back
 // on by itself. Confirm cancels the timer. Without confirmation the TV ends
-// up exactly as it was, even if this computer is gone by then.
+// up exactly as it was, even if this computer is gone by then. A restart of
+// the TV takes the timer away: then the tv-freedom app on the TV turns
+// everything back on, or, without the app, the next tvf command does.
 func (e *Engine) Apply(plan *Plan, trial time.Duration) (*Result, error) {
 	res := &Result{}
 	if len(plan.Steps) == 0 {
@@ -100,10 +113,23 @@ func (e *Engine) Apply(plan *Plan, trial time.Duration) (*Result, error) {
 	// A trial this journal does not know: another computer, or the TV's own
 	// clean-up page, started it. Starting a second one would take its timer
 	// away and leave its packages off with nobody asked.
-	if id, err := e.trialOnDevice(); err != nil {
+	open, err := e.trials()
+	if err != nil {
 		return nil, err
-	} else if id != "" && e.timerRunning(id) {
-		return nil, ErrForeignTrial
+	}
+	id, err := e.trialOnDevice()
+	if err != nil {
+		return nil, err
+	}
+	if id != "" {
+		open[id] = nil
+	}
+	for id := range open {
+		if on, err := e.timerRunning(id); err != nil {
+			return nil, err
+		} else if on {
+			return nil, ErrForeignTrial
+		}
 	}
 	for _, s := range plan.Steps {
 		if !ValidPackage(s.Package) || IsCritical(s.Package) {
@@ -123,7 +149,7 @@ func (e *Engine) Apply(plan *Plan, trial time.Duration) (*Result, error) {
 		e.Journal.Trial = t
 		res.Trial = t
 		if err := e.Journal.Save(); err != nil {
-			e.disarm()
+			e.disarm(t)
 			return nil, err
 		}
 	}
@@ -166,7 +192,7 @@ func (e *Engine) Apply(plan *Plan, trial time.Duration) (*Result, error) {
 		// The TV refused everything: there is nothing to try, so the timer
 		// goes. Packages from earlier, confirmed runs are not touched.
 		if res.Trial != nil {
-			e.disarm()
+			e.disarm(res.Trial)
 			e.Journal.Trial = nil
 			res.Trial = nil
 			if err := e.Journal.Save(); err != nil {
@@ -195,7 +221,7 @@ func (e *Engine) fail(res *Result, why string) (*Result, error) {
 		// The timer on the TV is left running: it finishes the job.
 		return res, fmt.Errorf("%s. Rollback did not finish: %w. The timer on the TV, or `tvf undo`, completes it", why, err)
 	}
-	e.disarm()
+	e.disarm(e.Journal.Trial)
 	e.Journal.Trial = nil
 	res.Trial = nil
 	res.Disabled = nil
@@ -204,48 +230,74 @@ func (e *Engine) fail(res *Result, why string) (*Result, error) {
 
 // arm starts the timer on the TV. It runs detached from adb, so it fires
 // even if the cable is pulled or this computer goes to sleep.
+//
+// The timer comes first and the trial's file second: a file without a timer
+// always means a trial that lost its timer, never one that is just starting.
 func (e *Engine) arm(pkgs []string, d time.Duration) (*Trial, error) {
 	t := &Trial{ID: e.newID(), Deadline: e.now().Add(d), Packages: pkgs}
-	if _, err := e.Sh.Shell("echo " + t.ID + " > " + trialFile); err != nil {
-		return nil, err
-	}
 	script := timerScript(trialFile, t.ID, t.Packages, int(d.Round(time.Second)/time.Second))
 	out, err := e.Sh.Shell("nohup sh -c '" + script + "' >/dev/null 2>&1 & echo $!")
 	if err != nil {
-		e.disarm()
 		return nil, err
 	}
 	pid := strings.TrimSpace(out)
 	if _, perr := strconv.Atoi(pid); perr != nil {
-		e.disarm()
 		return nil, fmt.Errorf("unexpected answer %q", pid)
 	}
 	t.PID = pid
-	if !e.timerAlive(t) {
-		e.disarm()
+	if on, err := e.timerAlive(t); err != nil {
+		return nil, err
+	} else if !on {
 		return nil, errors.New("the timer did not stay running on the TV")
+	}
+	want := strings.Join(pkgs, " ")
+	if _, err := e.Sh.Shell("echo " + want + " > " + openFile(t.ID)); err != nil {
+		e.disarm(t)
+		return nil, err
+	}
+	// Without this file the timer would do nothing, so read it back.
+	if got, err := e.Sh.Shell("cat " + openFile(t.ID) + " 2>/dev/null || true"); err != nil || strings.TrimSpace(got) != want {
+		e.disarm(t)
+		return nil, errors.New("the TV did not keep the list of what is on trial")
+	}
+	if _, err := e.Sh.Shell("echo " + t.ID + " > " + trialFile); err != nil {
+		e.disarm(t)
+		return nil, err
 	}
 	return t, nil
 }
 
-// timerScript is what the TV runs to end a trial by itself: wait, and if the
-// trial file still names this trial, turn its packages back on.
+// timerScript is what the TV runs to end a trial by itself: wait, and if
+// nobody has kept the trial, turn its packages back on. The trial's file goes
+// only when they are all on, so whatever is left can still be finished.
 func timerScript(file, id string, pkgs []string, secs int) string {
+	all := strings.Join(pkgs, " ")
 	return "sleep " + strconv.Itoa(secs) + "; " +
-		`[ "$(cat ` + file + ` 2>/dev/null)" = "` + id + `" ] || exit 0; ` +
-		"for p in " + strings.Join(pkgs, " ") + "; do pm enable $p; done; " +
-		"rm -f " + file
+		"[ -f " + file + "-" + id + " ] || exit 0; " +
+		"for p in " + all + "; do pm enable $p; done; " +
+		"for p in " + all + "; do pm list packages -e | grep -qx package:$p || exit 0; done; " +
+		dropScript(file, id)
 }
+
+// dropScript ends a trial's claim on its packages. Somebody else's trial is
+// left as it is.
+func dropScript(file, id string) string {
+	return "rm -f " + file + "-" + id + "; " +
+		`[ "$(cat ` + file + ` 2>/dev/null)" = "` + id + `" ] && rm -f ` + file + "; true"
+}
+
+// idPattern matches id, but not a command line that holds the pattern. Without
+// that, a search of all processes would always find itself.
+func idPattern(id string) string { return "[" + id[:1] + "]" + id[1:] }
 
 // timerAlive reports whether the trial's timer is still counting on the TV.
 // The id is part of the timer's command line, so another process that
 // happens to get the same pid after a restart is not mistaken for it.
-func (e *Engine) timerAlive(t *Trial) bool {
-	if _, err := strconv.Atoi(t.PID); err != nil {
-		return false
+func (e *Engine) timerAlive(t *Trial) (bool, error) {
+	if _, err := strconv.Atoi(t.PID); err != nil || t.ID == "" {
+		return false, nil
 	}
-	out, err := e.Sh.Shell("if grep -q " + t.ID + " /proc/" + t.PID + "/cmdline 2>/dev/null; then echo alive; else echo dead; fi")
-	return err == nil && strings.TrimSpace(out) == "alive"
+	return e.alive("if grep -q " + idPattern(t.ID) + " /proc/" + t.PID + "/cmdline 2>/dev/null; then echo alive; else echo dead; fi")
 }
 
 var trialID = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
@@ -253,23 +305,38 @@ var trialID = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
 // timerRunning reports whether any process on the TV still carries the trial
 // id in its command line. Anything that is not one of tvf's ids is not a
 // timer.
-func (e *Engine) timerRunning(id string) bool {
+func (e *Engine) timerRunning(id string) (bool, error) {
 	if !trialID.MatchString(id) {
-		return false
+		return false, nil
 	}
-	out, err := e.Sh.Shell("if grep -lq " + id + " /proc/[0-9]*/cmdline 2>/dev/null; then echo alive; else echo dead; fi")
-	return err == nil && strings.TrimSpace(out) == "alive"
+	return e.alive("if grep -lq " + idPattern(id) + " /proc/[0-9]*/cmdline 2>/dev/null; then echo alive; else echo dead; fi")
 }
 
-// disarm makes any running timer harmless: it only acts while its id is in
-// the trial file.
-func (e *Engine) disarm() {
-	_, _ = e.Sh.Shell("rm -f " + trialFile)
-	// Tidy up the sleeping timer too. It would do nothing anyway.
-	if t := e.Journal.Trial; t != nil {
-		if _, err := strconv.Atoi(t.PID); err == nil {
-			_, _ = e.Sh.Shell("kill " + t.PID + " 2>/dev/null || true")
-		}
+// alive tells a timer that is gone from a TV that did not answer.
+func (e *Engine) alive(cmd string) (bool, error) {
+	out, err := e.Sh.Shell(cmd)
+	if err != nil {
+		return false, err
+	}
+	switch strings.TrimSpace(out) {
+	case "alive":
+		return true, nil
+	case "dead":
+		return false, nil
+	}
+	return false, fmt.Errorf("could not see whether the timer is running: %s", firstLine(out, nil))
+}
+
+// disarm makes a trial's timer harmless: it only acts while the trial's file
+// is there. After a restart the timer's number can belong to another process,
+// so that one is only ended when it carries the trial's id.
+func (e *Engine) disarm(t *Trial) {
+	if t == nil || t.ID == "" {
+		return
+	}
+	_, _ = e.Sh.Shell(dropScript(trialFile, t.ID))
+	if _, err := strconv.Atoi(t.PID); err == nil {
+		_, _ = e.Sh.Shell("grep -q " + idPattern(t.ID) + " /proc/" + t.PID + "/cmdline 2>/dev/null && kill " + t.PID + "; true")
 	}
 }
 
@@ -279,24 +346,86 @@ func (e *Engine) trialOnDevice() (string, error) {
 	return strings.TrimSpace(out), err
 }
 
+// trials returns every trial on the TV that nobody has kept, with its packages.
+func (e *Engine) trials() (map[string][]string, error) {
+	out, err := e.Sh.Shell(cmdTrials)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string][]string{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		if id, ok := strings.CutPrefix(f[0], trialFile+"-"); ok && id != "" {
+			m[id] = f[1:]
+		}
+	}
+	return m, nil
+}
+
+// finishOthers ends trials that were started elsewhere and lost their timer:
+// nobody kept them, so their packages go back on.
+func (e *Engine) finishOthers() error {
+	open, err := e.trials()
+	if err != nil {
+		return err
+	}
+	for id, pkgs := range open {
+		if !trialID.MatchString(id) || e.Journal.Trial != nil && e.Journal.Trial.ID == id {
+			continue
+		}
+		if on, err := e.timerRunning(id); err != nil {
+			return err
+		} else if on {
+			continue
+		}
+		e.say("A trial lost its timer (the TV was probably restarted). Turning its packages back on.")
+		if _, err := e.restore(pkgs); err != nil {
+			return err
+		}
+		if _, err := e.Sh.Shell(dropScript(trialFile, id)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Confirm keeps the changes on trial.
 func (e *Engine) Confirm() error {
 	if err := e.Reconcile(); err != nil {
 		return err
 	}
-	if e.Journal.Trial == nil {
+	t := e.Journal.Trial
+	if t == nil {
 		return errors.New("nothing is waiting for confirmation. If a trial ran out, the TV already put everything back")
 	}
-	e.disarm()
+	e.disarm(t)
+	open, err := e.trials()
+	if err != nil {
+		return err
+	}
 	id, err := e.trialOnDevice()
 	if err != nil {
 		return err
 	}
-	if id != "" {
+	if _, still := open[t.ID]; still || id == t.ID {
 		return errors.New("could not cancel the timer on the TV")
 	}
 	e.Journal.Trial = nil
-	return e.Journal.Save()
+	if err := e.Journal.Save(); err != nil {
+		return err
+	}
+	// The timer may have run out in the same moment.
+	before := len(e.Journal.Off())
+	if err := e.Reconcile(); err != nil {
+		return err
+	}
+	if n := before - len(e.Journal.Off()); n > 0 {
+		return fmt.Errorf("the trial ran out while you confirmed it: %d package(s) are on again. `tvf status` lists what is still off", n)
+	}
+	return nil
 }
 
 // Undo turns packages back on. With no packages it reverts everything tvf
@@ -305,13 +434,16 @@ func (e *Engine) Undo(pkgs []string) ([]string, error) {
 	all := len(pkgs) == 0
 	ours := e.Journal.Off()
 	// A journal from another computer: fall back to the list on the TV.
-	if out, err := e.Sh.Shell("cat " + listFile + " 2>/dev/null || true"); err == nil {
-		have := set(ours)
-		for _, p := range strings.Fields(out) {
-			if ValidPackage(p) && !have[p] {
-				have[p] = true
-				ours = append(ours, p)
-			}
+	// Without that list nobody can say that everything is back on.
+	out, err := e.Sh.Shell(cmdList)
+	if err != nil {
+		return nil, err
+	}
+	listed := set(ours)
+	for _, p := range strings.Fields(out) {
+		if ValidPackage(p) && !listed[p] {
+			listed[p] = true
+			ours = append(ours, p)
 		}
 	}
 	if all {
@@ -343,7 +475,7 @@ func (e *Engine) Undo(pkgs []string) ([]string, error) {
 			covered = covered || stillOff[p]
 		}
 		if !covered {
-			e.disarm()
+			e.disarm(t)
 			e.Journal.Trial = nil
 		}
 	}
@@ -413,6 +545,10 @@ func (e *Engine) Reconcile() error {
 		if err != nil {
 			return err
 		}
+		alive, err := e.timerAlive(t)
+		if err != nil {
+			return err
+		}
 		switch {
 		case id != t.ID:
 			// The timer fired and put everything back, or its file was lost
@@ -430,12 +566,10 @@ func (e *Engine) Reconcile() error {
 					return err
 				}
 			}
-			if _, err := strconv.Atoi(t.PID); err == nil {
-				_, _ = e.Sh.Shell("kill " + t.PID + " 2>/dev/null || true")
-			}
+			e.disarm(t)
 			e.Journal.Trial = nil
 			changed = true
-		case !e.timerAlive(t):
+		case !alive:
 			// The timer is gone but its work is not done: the TV was
 			// restarted. An unconfirmed trial always ends in a rollback,
 			// so do what the timer would have done.
@@ -443,28 +577,74 @@ func (e *Engine) Reconcile() error {
 			if _, err := e.restore(t.Packages); err != nil {
 				return err
 			}
-			e.disarm()
+			e.disarm(t)
 			e.Journal.Trial = nil
 			changed = true
 		}
 	}
-	if !changed {
-		return nil
+	if changed {
+		if err := e.Journal.Save(); err != nil {
+			return err
+		}
+		if err := e.syncList(); err != nil {
+			return err
+		}
 	}
-	if err := e.Journal.Save(); err != nil {
+	if err := e.finishOthers(); err != nil {
 		return err
 	}
-	return e.syncList()
+	return e.wiredHome(disabled)
 }
 
-// syncList rewrites the list on the TV to match the journal.
+// wiredHome turns Google's home screen back on when a TV that was cleaned on
+// an older Android has since been updated to one that crashes without it.
+func (e *Engine) wiredHome(disabled map[string]bool) error {
+	if !disabled[googleHome] {
+		return nil
+	}
+	out, err := e.Sh.Shell(cmdSDK)
+	if err != nil {
+		return err
+	}
+	if sdk, _ := strconv.Atoi(strings.TrimSpace(out)); sdk < 34 {
+		return nil
+	}
+	if out, err = e.Sh.Shell(cmdList); err != nil {
+		return err
+	}
+	if !set(append(e.Journal.Off(), strings.Fields(out)...))[googleHome] {
+		return nil
+	}
+	e.say("This TV now runs Android 14 or newer, where some TVs crash without Google's home screen. Turning it back on.")
+	_, err = e.restore([]string{googleHome})
+	return err
+}
+
+// syncList rewrites the list on the TV: what this journal has off, and what
+// others put there that is still off. The TV app keeps the same list, and
+// undo can no longer find what falls off it.
 func (e *Engine) syncList() error {
-	off := e.Journal.Off()
+	out, err := e.Sh.Shell(cmdList)
+	if err != nil {
+		return err
+	}
+	now, err := e.Sh.Shell(cmdDisabled)
+	if err != nil {
+		return err
+	}
+	disabled, off := parsePackages(now), e.Journal.Off()
+	have := set(off)
+	for _, p := range strings.Fields(out) {
+		if ValidPackage(p) && disabled[p] && !have[p] {
+			have[p] = true
+			off = append(off, p)
+		}
+	}
 	if len(off) == 0 {
 		_, err := e.Sh.Shell("rm -f " + listFile)
 		return err
 	}
-	_, err := e.Sh.Shell("echo '" + strings.Join(off, " ") + "' | tr ' ' '\\n' > " + listFile)
+	_, err = e.Sh.Shell("echo '" + strings.Join(off, " ") + "' | tr ' ' '\\n' > " + listFile)
 	return err
 }
 

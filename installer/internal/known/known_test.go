@@ -91,7 +91,7 @@ func TestContentRecognitionIsKnownPerBrand(t *testing.T) {
 func TestRequiresIsAKnownCheck(t *testing.T) {
 	for _, e := range Entries() {
 		switch e.Requires {
-		case "", "home", "assistant", "youtube":
+		case "", "home", "assistant", "youtube", "screensaver":
 		default:
 			t.Errorf("%s: unknown requires %q", e.Package, e.Requires)
 		}
@@ -117,5 +117,45 @@ func TestUpdatersStandApart(t *testing.T) {
 	}
 	if n == 0 {
 		t.Error("no updaters in the catalog")
+	}
+}
+
+// The TV app picks by itself only what has no known side effect. Whatever a
+// note admits to has to be in the fields the app reads.
+func TestSideEffectsAreSaid(t *testing.T) {
+	area := map[string]bool{}
+	for _, a := range Areas {
+		area[a] = true
+	}
+	quiet := 0
+	for _, e := range Entries() {
+		if (len(e.Affects) == 0) != (e.Breaks == "") {
+			t.Errorf("%s: affects and breaks belong together", e.Package)
+		}
+		for _, a := range e.Affects {
+			if !area[a] {
+				t.Errorf("%s: unknown area %q", e.Package, a)
+			}
+		}
+		if e.Requires != "" && len(e.Affects) == 0 {
+			t.Errorf("%s: something has to stand in for it, so something stops", e.Package)
+		}
+		if len(e.Affects) > 0 && e.Level != LevelStandard && e.Level != LevelOptional {
+			t.Errorf("%s: a side effect on something the TV app never offers", e.Package)
+		}
+		if strings.HasSuffix(e.Breaks, ".") || strings.Contains(e.Breaks, e.Package) {
+			t.Errorf("%s: %q is not a plain line", e.Package, e.Breaks)
+		}
+		if e.Quiet() {
+			quiet++
+			for _, w := range []string{"stop", "Keep it", "Needed", "without it", "may need"} {
+				if strings.Contains(e.Note, w) {
+					t.Errorf("%s: its note admits to an effect: %q", e.Package, e.Note)
+				}
+			}
+		}
+	}
+	if quiet < 80 {
+		t.Errorf("only %d entries without a known side effect", quiet)
 	}
 }

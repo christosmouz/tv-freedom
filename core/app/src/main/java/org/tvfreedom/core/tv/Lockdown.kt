@@ -255,12 +255,12 @@ object Lockdown {
      * The page's main action: everything that can be closed without risk to the
      * TV or to the owner's own apps. The packages go last, on their trial.
      */
-    suspend fun closeAll(context: Context, s: LockState): String? {
+    internal suspend fun closeAll(context: Context, s: LockState, desk: Desk): String? {
         val problems = ArrayList<String>()
         for (h in s.takeable) take(context, h)?.let { problems += "${h.label}: $it" }
         if (!s.updatesAsk) askBeforeUpdates(context)?.let { problems += "Updates: $it" }
         if (canFilter(s)) filterDns(context)?.let { problems += it }
-        if (s.trackers.isNotEmpty()) Cleanup.apply(context, CleanupPlan(s.trackers, s.plan.off, s.plan.returned))?.let { problems += it }
+        if (s.trackers.isNotEmpty()) desk.finished(desk.turnOff(s.trackers.map { it.pkg }.toSet(), remember = false))?.let { problems += it }
         return problems.joinToString(". ").ifEmpty { null }
     }
 
@@ -300,9 +300,12 @@ object Lockdown {
      * TV alone, so the phone remote and the clean-up stop with it.
      */
     suspend fun closeDebugging(context: Context): String? {
-        if (!Trackers.allowed(context)) return "First press Finish setup in Clean up this TV. Without it the way back would need a computer"
+        if (!Trackers.allowed(context)) return "First take control of this TV, in Settings, This TV. Without it the way back would need a computer"
         // Stopping the debugging service would also stop the timer that ends a trial.
         if (Cleanup.trial != null) return "A change is still on trial. Keep it or put it back first"
+        if (Cleanup.hold != Hold.None) return "Some apps are still being put back on. Try again when that is done"
+        // The way back to it after an uninstall goes through the same service.
+        if (Cleanup.homeAway(context)) return "Google\u2019s home screen is off, and without debugging it could not come back after an uninstall. Turn it on first in Clean up this TV"
         val old = record(context) ?: return "The record of earlier changes cannot be read, so nothing was changed"
         val c = Change(DEBUGGING, Change.SETTING, "global", Settings.Global.ADB_ENABLED, "1", "0")
         if (!save(context, old.filter { it.item != DEBUGGING } + c)) return "Could not write the change down, so nothing was changed"
@@ -367,20 +370,17 @@ object Lockdown {
     private fun label(pm: PackageManager, pkg: String) =
         runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS)).toString() }.getOrDefault(pkg)
 
-    /** Reads everything the page shows. Changes nothing but the record's second copy. */
-    suspend fun look(context: Context): LockState = withContext(Dispatchers.IO) {
+    /** Reads everything the page shows, beside the [plan] of the clean-up. Changes nothing but the record's second copy. */
+    suspend fun look(context: Context, plan: CleanupPlan?): LockState = withContext(Dispatchers.IO) {
         val linked = TvShell.state == TvShell.State.Ready
-        if (linked) {
-            Cleanup.settle(context)
-            syncRecord(context)
-        }
+        if (linked) syncRecord(context)
         val pm = context.packageManager
-        val plan = Cleanup.look(context) ?: CleanupPlan(emptyList(), emptyList(), emptyList())
+        val plan = plan ?: CleanupPlan(emptyList(), emptyList(), emptyList())
         val record = record(context).orEmpty()
         val tracking = setOf("acr", "telemetry")
 
         // Who holds what.
-        val ime = read(context, false, Settings.Secure.DEFAULT_INPUT_METHOD).substringBefore('/')
+        val ime = org.tvfreedom.core.remote.TvKeyboard.owners(context).substringBefore('/')
         val assistant = read(context, false, "assistant").substringBefore('/')
         // Turns speech into text for every app. Android gives it the microphone back by itself.
         val speech = read(context, false, "voice_recognition_service").substringBefore('/')
@@ -442,6 +442,7 @@ object Lockdown {
         val works = dns.isNotEmpty() && dnsWorking(context, dns)
         val networkFilters = dns.isEmpty() && Trackers.networkFilters(context)
         val streaming = Cleanup.streaming(context)
+        val voice = Cleanup.voice(context)
         val ask = read(context, true, "ota_disable_automatic_update") == "1"
         val offNow = (plan.off + plan.updaters.filter { !it.enabled }).map { it.pkg }.toSet()
         LockState(
@@ -452,7 +453,7 @@ object Lockdown {
             dnsWorking = works,
             networkFilters = networkFilters,
             vpn = CutOff.otherVpn(context),
-            cutOff = Prefs(context).cutOff.size,
+            cutOff = Prefs.of(context).cutOff.size,
             cutOffRunning = CutOff.running,
             updatesAsk = ask,
             updatesCameBack = !ask && record.any { it.item == UPDATES },
@@ -464,7 +465,7 @@ object Lockdown {
             fixed = fixed,
             unread = unread,
             changed = record.map { it.item }.toSet(),
-            packagesOff = if (linked) Cleanup.listed().count { it in offNow } else null,
+            packagesOff = if (linked) Cleanup.listed(context)?.count { it in offNow } else null,
             recognition = Recognition(
                 on = plan.steps.filter { it.category == "acr" },
                 off = plan.off.filter { it.category == "acr" },
@@ -473,15 +474,17 @@ object Lockdown {
             ),
             // Only from apps the TV came with: what the owner installed, the owner chose. A screen
             // reader or a button helper may be what makes the TV usable, so that right stays a choice too.
-            takeable = holders.filter {
-                it.preinstalled && !it.taken && it.right !in unread && it.right != Right.Accessibility && it.note == null && it.pkg !in streaming
-            },
+            takeable = holders.filter { it.right !in unread && forMainButton(it, streaming, voice) },
         )
     }
 
+    /** Parts that have to do with speaking stay a choice of their own: the remote's voice button may need any of them. */
+    internal fun forMainButton(h: Holder, streaming: Set<String>, voice: Set<String>) =
+        h.preinstalled && !h.taken && h.right != Right.Accessibility && h.note == null && h.pkg !in streaming && h.pkg !in voice
+
     /**
      * The nearest page to the TV's own switch for content recognition: the
-     * recogniser's own screen where it has one, else Android's privacy page,
+     * recognizer's own screen where it has one, else Android's privacy page,
      * else the TV's settings. No app can read that switch.
      */
     fun recognitionPage(context: Context): Intent? {
@@ -491,10 +494,16 @@ object Lockdown {
             pm.getLeanbackLaunchIntentForPackage(own) ?: pm.getLaunchIntentForPackage(own),
             Intent("android.settings.PRIVACY_SETTINGS"),
             Intent(Settings.ACTION_SETTINGS),
-        ).firstOrNull { it.resolveActivity(pm) != null }
+        ).firstOrNull { opens(context, it) }
+    }
+
+    /** Android TV answers for pages it does not have, only to say "You don't have an app that can do this". Those are not pages. */
+    private fun opens(context: Context, page: Intent): Boolean {
+        val by = page.resolveActivity(context.packageManager)?.packageName ?: return false
+        return by != "com.android.tv.frameworkpackagestubs"
     }
 
     /** Google's own page for usage and diagnostics. No app can read that switch, only open its page. */
     fun diagnosticsPage(context: Context): Intent? =
-        Intent("com.google.android.settings.USAGE_AND_DIAGNOSTICS_SETTING").takeIf { it.resolveActivity(context.packageManager) != null }
+        Intent("com.google.android.settings.USAGE_AND_DIAGNOSTICS_SETTING").takeIf { opens(context, it) }
 }

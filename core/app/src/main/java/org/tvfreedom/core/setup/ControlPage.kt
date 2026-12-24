@@ -38,7 +38,7 @@ fun controlSummary(status: SetupStatus) = when {
  * at the bottom always does that one. Each is ticked off as the TV reports it.
  */
 @Composable
-fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, connect: Boolean = false) {
+fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, connect: Boolean = false, more: List<Action> = emptyList()) {
     val context = LocalContext.current
     val names = remember { TvNames(context) }
     var status by remember { mutableStateOf(readSetupStatus(context)) }
@@ -71,9 +71,10 @@ fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, con
     var closed by remember { mutableStateOf(false) }
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(inFront, waiting) { appeared = waiting && (appeared || !inFront) }
-    LaunchedEffect(inFront, waiting) {
+    val settling = TvShell.settling
+    LaunchedEffect(inFront, waiting, settling) {
         closed = false
-        if (!inFront || !waiting) return@LaunchedEffect
+        if (!inFront || !waiting || settling) return@LaunchedEffect
         delay(5_000)
         closed = TvShell.state == TvShell.State.Asking
     }
@@ -86,7 +87,8 @@ fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, con
             actions = listOfNotNull(
                 Action(if (progress != null) "Continue" else "Done", onNext),
                 if (progress != null) Action("Back", onBack) else null,
-            ),
+            ) + more,
+        reads = true,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.S)) {
                 StateLine(status.isHome, "Home button", if (status.isHome) "Opens this home screen" else "This TV keeps it for its own home screen")
@@ -100,16 +102,24 @@ fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, con
         return
     }
 
-    val answers = listening ?: debugging
-    val step = when {
-        answers -> 3
-        developer || debugging -> 2
-        else -> 1
+    val stage = controlStage(false, listening, developer, debugging)
+    val step = stage.ordinal + 1
+    fun open() = SetupSession.openControl(context, stage)
+
+    // For a phone: what became of Android's question, and, once it has started this, each next step opens by itself.
+    LaunchedEffect(closed, appeared) {
+        SetupSession.question = when {
+            closed && !appeared -> SetupSession.Question.Missing
+            closed -> SetupSession.Question.Closed
+            else -> SetupSession.Question.None
+        }
     }
-    fun open(action: String) {
-        // In this app's own task, so that Back leads straight back here.
-        runCatching { context.startActivity(Intent(action)) }
-            .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    LaunchedEffect(stage, inFront) {
+        val asked = SetupSession.asked ?: return@LaunchedEffect
+        if (!inFront || stage <= asked) return@LaunchedEffect
+        delay(700)
+        SetupSession.asked = stage
+        open()
     }
     SetupPage(
         progress,
@@ -118,16 +128,18 @@ fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, con
         actions = listOfNotNull(
             when {
                 // A question that was left unanswered can keep the next one from showing until debugging was off once.
-                closed && !appeared -> Action("Open ${names.developer}") { open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
+                closed && !appeared -> Action("Open ${names.developer}") { SetupSession.openControl(context, ControlStage.Debugging) }
                 closed -> Action("Ask again") { TvControl.startOver(context) }
+                settling -> Action("One moment") {}
                 waiting -> Action("Waiting for your answer") {}
-                step == 1 -> Action("Open ${names.about}") { open(Settings.ACTION_DEVICE_INFO_SETTINGS) }
-                step == 2 -> Action("Open ${names.developer}") { open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
-                else -> Action("Connect") { TvControl.take(context) }
+                step == 1 -> Action("Open ${names.about}") { open() }
+                step == 2 -> Action("Open ${names.developer}") { open() }
+                else -> Action("Connect") { open() }
             },
             Action(if (progress != null) "Not now" else "Done", onNext),
             if (progress != null) Action("Back", onBack) else null,
-        ),
+        ) + more,
+        reads = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.S)) {
             StateLine(
@@ -151,6 +163,7 @@ fun ControlPage(progress: Progress?, onNext: () -> Unit, onBack: () -> Unit, con
                     step != 3 -> ""
                     closed && !appeared -> "Android did not ask this time. Turn \u201C${names.debugging}\u201D off and on again, then press Connect here."
                     closed -> "The question was closed without Allow. Press Ask again, then Connect. Cancel may light up first: move left to Allow."
+                    settling -> "The TV has only just started. Android asks you in a moment."
                     waiting -> "Android is asking now. Tick \u201CAlways allow from this computer\u201D, then move to Allow."
                     shell == TvShell.State.Refused -> "It was not allowed. Press Connect again, tick \u201CAlways allow from this computer\u201D and choose Allow."
                     else -> "Press Connect. Android then asks whether to allow \u201C${names.debugging}\u201D. Tick \u201CAlways allow from this computer\u201D, then move to Allow. Cancel may light up first. The computer it means is this app."
@@ -201,7 +214,7 @@ private fun ComeBack(vararg switches: () -> Boolean) {
  * What the entries are called in this TV's own settings, in its own language.
  * Read from the settings app itself; the English names are the fallback.
  */
-private class TvNames(context: Context) {
+internal class TvNames(context: Context) {
     private val pm = context.packageManager
     private val pkg = listOf(Settings.ACTION_DEVICE_INFO_SETTINGS, Settings.ACTION_SETTINGS)
         .firstNotNullOfOrNull { Intent(it).resolveActivity(pm)?.packageName }

@@ -70,6 +70,10 @@ object Trackers {
     var problem by mutableStateOf<String?>(null)
         private set
 
+    /** The network the TV is on filters by itself, as last found out by [networkFilters]. */
+    var byNetwork by mutableStateOf(false)
+        private set
+
     private var shown by mutableStateOf<Choice?>(null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -95,8 +99,14 @@ object Trackers {
         !allowed(context) -> "Needs setup"
         busy -> "Checking ${shown?.name.orEmpty()}".trim()
         problem != null -> problem!!
+        byNetwork(context) -> "On your network"
         else -> current(context).name
     }
+
+    private fun byNetwork(context: Context) = byNetwork && current(context).host.isEmpty()
+
+    /** Known ad and tracking addresses are stopped, by a server set here or by the network itself. */
+    fun blocking(context: Context) = current(context).host.isNotEmpty() || byNetwork(context)
 
     /** Names that only advertise or track. Where all of them are refused and an ordinary one is found, a filter is at work. */
     private val REFUSED = listOf("doubleclick.net", "app-measurement.com", "googleadservices.com")
@@ -117,38 +127,57 @@ object Trackers {
         if (current(context).host.isNotEmpty()) return@withContext false
         val network = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle ?: return@withContext false
         val now = SystemClock.elapsedRealtime()
-        lastTried?.let { if (it.network == network && now - it.at < 10 * 60_000) return@withContext it.filters }
+        lastTried?.let { if (it.network == network && now - it.at < 10 * 60_000) return@withContext it.filters.also { on -> byNetwork = on } }
         val ordinary = found(context, "f-droid.org")
         filters(if (ordinary) REFUSED.map { found(context, it) } else emptyList(), ordinary)
-            .also { if (ordinary) lastTried = Tried(network, now, it) }
+            .also { if (ordinary) { lastTried = Tried(network, now, it); byNetwork = it } }
     }
 
-    private var told = false
+    /** With a VPN up the names go through it, and one that leads only home never reaches a public server. */
+    private fun vpn(context: Context): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    }
 
     /** Moves to the next choice, checks that the TV still gets answers, and goes back when it does not. */
     fun next(context: Context) {
+        val all = choices(context)
+        change(context, all[(all.indexOfFirst { it.host == current(context).host } + 1) % all.size])
+    }
+
+    /** What can be chosen, by name. */
+    fun names(context: Context): List<String> = choices(context).map { it.name }
+
+    /** What a phone may see: a server the owner typed in themselves is theirs, so it goes without its address. */
+    fun shownName(context: Context): String = current(context).let { c -> if (choices(context).any { it.host == c.host }) c.name else "Your own" }
+
+    /** False when there is no such choice. */
+    fun choose(context: Context, name: String): Boolean {
+        change(context, choices(context).firstOrNull { it.name == name } ?: return false)
+        return true
+    }
+
+    /** On with the first server, or off. */
+    fun set(context: Context, on: Boolean) = change(context, if (on) first else OFF)
+
+    private fun change(context: Context, to: Choice) {
         if (busy || !allowed(context)) return
         val ctx = context.applicationContext
-        val all = choices(ctx)
         val before = current(ctx)
-        val to = all[(all.indexOfFirst { it.host == before.host } + 1) % all.size]
+        if (to.host == before.host) return
         problem = null
         shown = to
         busy = true
         scope.launch {
             try {
-                // Said once. Whoever presses again wants it all the same.
-                if (before.host.isEmpty() && !told && networkFilters(ctx)) {
-                    told = true
-                    problem = "Your network does this already"
-                    return@launch
-                }
+                // On already, and a server set here would take the place of the owner's own.
+                if (before.host.isEmpty() && networkFilters(ctx)) return@launch
                 val home = homeName(ctx)
                 write(ctx, to)
                 if (to.host.isNotEmpty() && !withContext(Dispatchers.IO) { works(ctx, to.host) }) {
                     Log.w(TAG, "${to.host} did not answer, going back to ${before.host.ifEmpty { "off" }}")
                     write(ctx, before)
-                    problem = "${to.name} did not answer"
+                    problem = if (vpn(ctx)) "Your VPN does not let ${to.name} through" else "${to.name} did not answer"
                 } else if (to.host.isNotEmpty() && home != null && !finds(ctx, home)) {
                     write(ctx, before)
                     problem = "Your assistant was not found with it"

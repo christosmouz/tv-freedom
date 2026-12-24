@@ -75,7 +75,7 @@ object Updates {
         val cert = signers(context, context.packageName).firstOrNull() ?: return null
         return StoreApp(
             context.packageName, "tv-freedom", "This home screen", "",
-            Source.GitHub(BuildConfig.UPDATE_REPO, arm64 = """tv-freedom-.*\.apk"""), cert, listed = false,
+            Source.GitHub(BuildConfig.UPDATE_REPO, arm64 = SELF, early = true), cert, listed = false,
         )
     }
 
@@ -137,7 +137,7 @@ object Updates {
 
     /** Asks a source for its newest release. Null when the source has none to compare. */
     internal fun latest(source: Source): Latest? = when (source) {
-        is Source.GitHub -> tag(source.repo)
+        is Source.GitHub -> if (source.early) early(source) else tag(source.repo)
         is Source.Url -> {
             // Some makers publish the version number next to the file.
             source.version?.let { at -> Installer.text(at).trim().toLongOrNull()?.let { return Latest(it.toString(), it) } }
@@ -156,6 +156,11 @@ object Updates {
             Latest(it, label = numbers(it).joinToString("."))
         }
         is Source.Store -> null
+    }
+
+    private fun early(source: Source.GitHub): Latest? {
+        val tag = Releases.early(source.repo, Regex(source.arm64))?.tag ?: return null
+        return Latest(tag, label = tag.removePrefix("v"))
     }
 
     /** The newest release's tag, read from where GitHub sends "releases/latest". */
@@ -225,6 +230,9 @@ object Updates {
             MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
         }
     }.getOrDefault(emptyList())
+
+    /** This app's own file. A number has to follow, so the phone's app is never taken for it. */
+    internal const val SELF = """tv-freedom-[0-9].*\.apk"""
 
     private val GITHUB_LATEST = Regex("""^https://github\.com/([^/]+/[^/]+)/releases/latest/download/""")
 

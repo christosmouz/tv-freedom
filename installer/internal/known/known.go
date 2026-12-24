@@ -57,15 +57,44 @@ type Entry struct {
 	// Level is the debloat mode that removes it. Empty means never.
 	Level Level `json:"level,omitempty"`
 	// Requires names a stand-in that must exist first: "home" (another home
-	// screen), "assistant" (another default assistant) or "youtube"
-	// (another YouTube client).
+	// screen), "assistant" (another default assistant), "youtube" (another
+	// YouTube client) or "screensaver" (another screensaver is set).
 	Requires string `json:"requires,omitempty"`
+	// NotOn are makes whose owners lost something they need without it, as
+	// the TV itself names its manufacturer. It is never turned off there.
+	NotOn []string `json:"not_on,omitempty"`
+	// Affects says where a side effect shows, in the words of Areas. Empty
+	// means that none is known, which is not a promise that there is none.
+	Affects []string `json:"affects,omitempty"`
+	// Breaks is that side effect in one sentence, for the owner.
+	Breaks string `json:"breaks,omitempty"`
 	// Brands are the makes it has been seen on. "Any" means not tied to one.
 	Brands []string `json:"brands,omitempty"`
 	// Source is the public page the package name and its effect were read from.
 	Source string `json:"source,omitempty"`
 	// Reports is how many owners' published lists for real TVs turn it off.
 	Reports int `json:"reports,omitempty"`
+}
+
+// Fits reports whether the entry may be turned off on a TV of this make. A
+// TV that does not say its make is treated as one of those it must stay on.
+func (e Entry) Fits(maker string) bool {
+	for _, m := range e.NotOn {
+		if maker == "" || strings.EqualFold(m, maker) {
+			return false
+		}
+	}
+	return true
+}
+
+// Areas are the places a side effect can show. The TV app looks a fault up by
+// them, so a new word here needs a place there too.
+var Areas = []string{"buttons", "cast", "voice", "usb", "network", "screensaver", "apps", "home", "picture", "other"}
+
+// Quiet reports whether the entry can go without anything known to stop: the
+// only kind the TV app picks by itself.
+func (e Entry) Quiet() bool {
+	return e.Level == LevelStandard && e.Requires == "" && len(e.Affects) == 0
 }
 
 // App is a streaming app that must keep working.

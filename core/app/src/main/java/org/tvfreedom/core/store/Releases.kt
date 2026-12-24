@@ -22,12 +22,27 @@ internal object Releases {
         return read(String(body, Charsets.UTF_8))
     }
 
-    fun read(json: String): Release {
-        val o = try {
-            JsonStream.parse(json)
-        } catch (e: JsonStream.Malformed) {
-            throw Problem("That address is not a release page this app reads")
-        }
+    /** The newest release that has a file by this name, previews included. Null when there is none. */
+    fun early(repo: String, file: Regex): Release? {
+        val body = Fetch.bytes("https://api.github.com/repos/$repo/releases?per_page=10", MAX) ?: return null
+        return newestWith(String(body, Charsets.UTF_8), file)
+    }
+
+    /** GitHub lists the newest first. A release that is still missing its file is passed over. */
+    internal fun newestWith(json: String, file: Regex): Release? = (parse(json) as? List<*>).orEmpty()
+        .filter { it.at("draft") != true }
+        .mapNotNull { runCatching { read(it) }.getOrNull() }
+        .firstOrNull { r -> r.files.any { file.matches(it.name) } }
+
+    fun read(json: String): Release = read(parse(json))
+
+    private fun parse(json: String): Any? = try {
+        JsonStream.parse(json)
+    } catch (e: JsonStream.Malformed) {
+        throw Problem("That address is not a release page this app reads")
+    }
+
+    private fun read(o: Any?): Release {
         val assets = o.at("assets")
         // GitLab keeps its files one level further down.
         val files = (assets as? List<*> ?: assets.list("links")).mapNotNull { a ->

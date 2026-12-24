@@ -16,10 +16,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import org.tvfreedom.core.data.Prefs
 import org.tvfreedom.core.home.TvApp
 import org.tvfreedom.core.store.InstallState
 import org.tvfreedom.core.store.Installer
@@ -38,50 +35,36 @@ import org.tvfreedom.core.store.TvApps
 import org.tvfreedom.core.ui.FocusSurface
 import org.tvfreedom.core.ui.Tokens
 import org.tvfreedom.core.ui.fadeEdges
+import org.tvfreedom.core.ui.forText
 import org.tvfreedom.core.ui.requestWhenReady
 import org.tvfreedom.core.ui.style
-import org.tvfreedom.core.voice.Assistant
 
-/** The apps that go with what the TV is for. */
+/** Apps for this TV, a shelf for each thing people do with one. */
 @Composable
-fun AppsPage(progress: Progress, prefs: Prefs, apps: List<TvApp>, onNext: () -> Unit, onBack: () -> Unit) {
+fun AppsPage(progress: Progress, apps: List<TvApp>, onNext: () -> Unit, onBack: () -> Unit, more: List<Action>) {
     val context = LocalContext.current
     val storeOnTv = remember(apps) { SetupApps.storeOnTv(context) }
     // Decided once: the store arriving halfway must not move the tiles about.
-    val groups = remember { suggestedApps(prefs.uses, storeOnTv) }
+    val groups = remember { setupApps(storeOnTv) }
     PickPage(
-        progress, "Apps for this TV",
-        // Said only where something is ticked.
-        if (remember { groups.any { g -> g.apps.any { SetupApps.ticked(it) } } }) "Our pick is ticked. Go up to choose for yourself. More are in Settings, Get apps."
-        else "Tick the ones you use. More are in Settings, Get apps.",
-        groups, apps, storeOnTv, onNext, onBack,
+        progress, "Pick your apps",
+        "Our pick is ticked. Go up to choose for yourself. More are in Settings, Your apps, Get apps.",
+        groups, apps, storeOnTv, onNext, listOf(Action("Back", onBack)) + more,
     )
 }
 
 /**
- * What someone with a server at home may want: the apps that reach it, a VPN
- * and an assistant. It looks for nothing on the network and puts nothing on Home.
+ * What someone with a server at home may want: the apps that reach it and a
+ * VPN. It looks for nothing on the network and puts nothing on Home.
  */
 @Composable
-fun ServerPage(progress: Progress?, apps: List<TvApp>, onNext: () -> Unit, onBack: () -> Unit) {
+fun ServerPage(apps: List<TvApp>, onDone: () -> Unit) {
     val context = LocalContext.current
     val homeAssistant by produceState<StoreApp?>(null) { value = TvApps.load(context).firstOrNull { it.pkg == HOME_ASSISTANT } }
-    var assistant by remember { mutableStateOf(false) }
-    if (assistant) {
-        androidx.activity.compose.BackHandler { assistant = false }
-        AssistantPage { assistant = false }
-        return
-    }
     PickPage(
-        progress, if (progress != null) "Your own server" else "Apps for your server",
-        if (progress != null) "Tick the apps you use with it. Each one asks for your server's address when you first open it."
-        else "Each one asks for your server's address when you first open it.",
-        serverApps(homeAssistant), apps, remember(apps) { SetupApps.storeOnTv(context) }, onNext, onBack,
-        // Settings has its own row for the assistant.
-        extra = if (progress == null) null else ({ modifier ->
-            Assistant.load(context)
-            PickTile("Your assistant", if (Assistant.ready) "Connected" else "Connect an AI agent you run yourself", null, modifier) { assistant = true }
-        }),
+        null, "Apps for your server",
+        "Each one asks for your server's address when you first open it.",
+        serverApps(homeAssistant), apps, remember(apps) { SetupApps.storeOnTv(context) }, onDone, emptyList(),
     )
 }
 
@@ -99,8 +82,7 @@ private fun PickPage(
     apps: List<TvApp>,
     storeOnTv: Boolean,
     onNext: () -> Unit,
-    onBack: () -> Unit,
-    extra: (@Composable (Modifier) -> Unit)? = null,
+    more: List<Action>,
 ) {
     val context = LocalContext.current
     val here = remember(apps) { apps.map { it.packageName }.toSet() }
@@ -128,7 +110,7 @@ private fun PickPage(
     LaunchedEffect(Unit) { if (startOnContent) first.requestWhenReady() }
     SetupPage(
         progress, title, body,
-        actions = listOfNotNull(get, next, if (progress != null) Action("Back", onBack) else null),
+        actions = listOfNotNull(get, next) + more,
         startOnContent = startOnContent,
         padContent = false,
     ) {
@@ -159,13 +141,12 @@ private fun PickPage(
                             when {
                                 installed || app.pkg in queued -> Unit
                                 app.pkg in SetupApps.opened -> SetupApps.openStore(context, app)
-                                else -> SetupApps.toggle(app)
+                                else -> SetupApps.tick(app, !SetupApps.ticked(app))
                             }
                         }
                     }
                 }
             }
-            if (extra != null) item(key = "extra") { extra(Modifier) }
         }
     }
 }
@@ -185,29 +166,29 @@ private fun detail(app: StoreApp, installed: Boolean, queued: Boolean, storeOnTv
     }
 }
 
-/** One thing to tick, or with [ticked] null, a page to open. */
+/** One thing to tick. */
 @Composable
-private fun PickTile(title: String, detail: String, ticked: Boolean?, modifier: Modifier, onClick: () -> Unit) {
+private fun PickTile(title: String, detail: String, ticked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(64.dp),
+        modifier = modifier.fillMaxWidth().height(64.dp.forText),
         color = Tokens.Colors.FillSubtle,
-        activeColor = Tokens.Colors.Label,
+        activeColor = Tokens.Colors.Highlight,
         activeScale = 1.03f,
         ring = false,
     ) { active ->
         Row(Modifier.fillMaxSize().padding(horizontal = Tokens.Space.M), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = Tokens.Type.Headline.style(if (active) Tokens.Colors.Bg else Tokens.Colors.Label), maxLines = 1)
+                Text(title, style = Tokens.Type.Headline.style(if (active) Tokens.Colors.OnHighlight else Tokens.Colors.Label), maxLines = 1)
                 Text(
                     detail,
-                    style = Tokens.Type.Callout.style(if (active) Tokens.Colors.Bg.copy(alpha = 0.7f) else Tokens.Colors.LabelSecondary),
+                    style = Tokens.Type.Callout.style(if (active) Tokens.Colors.OnHighlightSecondary else Tokens.Colors.LabelSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(Tokens.Space.M))
-            if (ticked != null) Tick(ticked, dark = active) else org.tvfreedom.core.ui.Opens(if (active) Tokens.Colors.Bg else Tokens.Colors.LabelSecondary)
+            Tick(ticked, dark = active)
         }
     }
 }

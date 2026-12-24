@@ -1,22 +1,30 @@
 package org.tvfreedom.core.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.tvfreedom.core.home.HomeOrder
 import org.tvfreedom.core.setup.SetupStep
 import org.tvfreedom.core.setup.Use
+import org.tvfreedom.core.ui.Pages
+import org.tvfreedom.core.ui.TextSize
 import org.tvfreedom.core.weather.Place
 import org.tvfreedom.core.weather.localeUsesFahrenheit
 
 /**
- * What the owner chose during setup. Stored on the TV only, in the app's
+ * What the owner chose, in setup, in Settings or from a phone. Stored on the TV only, in the app's
  * private preferences. Fields are Compose state, so screens update on change.
  */
-class Prefs(context: Context) {
-    private val sp = context.applicationContext.getSharedPreferences("tvf", Context.MODE_PRIVATE)
-
+class Prefs internal constructor(
+    private val sp: SharedPreferences,
+    /** What the TV itself is set to, until the owner picks. */
+    tvClock24: () -> Boolean,
+    /** True when this copy of the app replaced an older one. */
+    wasUpdated: () -> Boolean,
+) {
     var onboarded by mutableStateOf(sp.getBoolean(K_ONBOARDED, false))
         private set
     var name by mutableStateOf(sp.getString(K_NAME, "").orEmpty())
@@ -26,9 +34,26 @@ class Prefs(context: Context) {
     var look by mutableStateOf(sp.getString(K_LOOK, "aurora").orEmpty())
         private set
 
+    /** How the pages other than Home look. */
+    var pages by mutableStateOf(Pages.byId(sp.getString(K_PAGES, null)))
+        private set
+
+    fun updatePages(value: Pages) {
+        pages = value
+        sp.edit().putString(K_PAGES, value.id).apply()
+    }
+
+    var textSize by mutableStateOf(TextSize.byId(sp.getString(K_TEXT, null)))
+        private set
+
+    fun updateTextSize(value: TextSize) {
+        textSize = value
+        sp.edit().putString(K_TEXT, value.id).apply()
+    }
+
     /** Falls back to the TV's own 12/24-hour setting until the owner picks. */
     var clock24 by mutableStateOf(
-        if (sp.contains(K_CLOCK24)) sp.getBoolean(K_CLOCK24, false) else DateFormat.is24HourFormat(context),
+        if (sp.contains(K_CLOCK24)) sp.getBoolean(K_CLOCK24, false) else tvClock24(),
     )
         private set
 
@@ -67,6 +92,30 @@ class Prefs(context: Context) {
     var favoritesChosen by mutableStateOf(sp.contains(K_FAVORITES))
         private set
 
+    /** The order the owner gave the apps under the favorites. Empty until one is moved. */
+    var order by mutableStateOf(sp.getString(K_ORDER, "").orEmpty().split('\n').filter { it.isNotBlank() })
+        private set
+
+    /** Where the apps stand on Home, changed on the TV or from a phone. */
+    fun updatePlaces(places: HomeOrder) {
+        order = places.rest
+        sp.edit().putString(K_ORDER, places.rest.joinToString("\n")).apply()
+        if (places.favorites != favorites) updateFavorites(places.favorites + (favorites - places.favorites.toSet() - places.rest.toSet()))
+    }
+
+    // A phone writes to the same store. Home follows at once. Held here because Android itself does not hold on to it,
+    // and read again in [close] because a field nobody reads is left out of the finished app.
+    private val follow = SharedPreferences.OnSharedPreferenceChangeListener { now, key ->
+        fun list() = now.getString(key, "").orEmpty().split('\n').filter { it.isNotBlank() }
+        when (key) {
+            K_FAVORITES -> list().let { if (it != favorites) favorites = it }
+            K_ORDER -> list().let { if (it != order) order = it }
+        }
+    }.also(sp::registerOnSharedPreferenceChangeListener)
+
+    /** Stops following what a phone changes. */
+    fun close() = sp.unregisterOnSharedPreferenceChangeListener(follow)
+
     /** Apps that stay installed but are not shown on Home. */
     var hidden by mutableStateOf(sp.getStringSet(K_HIDDEN, emptySet()).orEmpty().toSet())
         private set
@@ -83,6 +132,33 @@ class Prefs(context: Context) {
     fun toggleCutOff(pkg: String) {
         cutOff = if (pkg in cutOff) cutOff - pkg else cutOff + pkg
         sp.edit().putStringSet(K_CUT_OFF, cutOff).commit() // the service reads it straight after
+    }
+
+    /** Id of the chosen screensaver, see dream/Scene.kt. New TVs start with Sky; one set up before there was a choice keeps what it had. */
+    var screensaver by mutableStateOf(
+        sp.getString(K_SCREENSAVER, null)
+            ?: (if (sp.all.isNotEmpty() || wasUpdated()) "ambient" else "sky").also { sp.edit().putString(K_SCREENSAVER, it).apply() },
+    )
+        private set
+
+    fun updateScreensaver(id: String) {
+        screensaver = id
+        sp.edit().putString(K_SCREENSAVER, id).apply()
+    }
+
+    var screensaverTime by mutableStateOf(sp.getBoolean(K_SCREENSAVER_TIME, true))
+        private set
+    var screensaverWeather by mutableStateOf(sp.getBoolean(K_SCREENSAVER_WEATHER, true))
+        private set
+
+    fun updateScreensaverTime(value: Boolean) {
+        screensaverTime = value
+        sp.edit().putBoolean(K_SCREENSAVER_TIME, value).apply()
+    }
+
+    fun updateScreensaverWeather(value: Boolean) {
+        screensaverWeather = value
+        sp.edit().putBoolean(K_SCREENSAVER_WEATHER, value).apply()
     }
 
     /** The town the weather is for. Null means weather is off. */
@@ -166,9 +242,21 @@ class Prefs(context: Context) {
         set(value) { sp.edit().putString(K_SETUP_STEP, value.name).apply() }
 
     companion object {
+        @Volatile private var made: Prefs? = null
+
+        /** The one copy for the whole app, so that a change from a phone shows on every page at once. */
+        fun of(context: Context): Prefs = made ?: synchronized(this) {
+            val app = context.applicationContext ?: context
+            made ?: Prefs(app.getSharedPreferences("tvf", Context.MODE_PRIVATE), { DateFormat.is24HourFormat(app) }) {
+                runCatching { app.packageManager.getPackageInfo(app.packageName, 0).let { it.lastUpdateTime != it.firstInstallTime } }.getOrDefault(true)
+            }.also { made = it }
+        }
+
         const val MAX_NAME = 24
         const val MIN_COLUMNS = 4
         const val MAX_COLUMNS = 6
+        private const val K_PAGES = "pages"
+        private const val K_TEXT = "text_size"
         private const val K_GREETING = "greeting"
         private const val K_WASH = "wash"
         private const val K_COLUMNS = "columns"
@@ -181,9 +269,13 @@ class Prefs(context: Context) {
         private const val K_CLOCK24 = "clock24"
         private const val K_FAVORITES = "favorites"
         private const val K_HIDDEN = "hidden"
+        private const val K_ORDER = "order"
         private const val K_CUT_OFF = "cut_off"
         private const val K_WEATHER_PLACE = "weather_place"
         private const val K_WEATHER_CACHE = "weather_cache"
         private const val K_FAHRENHEIT = "fahrenheit"
+        private const val K_SCREENSAVER = "screensaver"
+        private const val K_SCREENSAVER_TIME = "screensaver_time"
+        private const val K_SCREENSAVER_WEATHER = "screensaver_weather"
     }
 }

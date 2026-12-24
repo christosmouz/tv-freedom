@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 /**
  * A short web address as a QR code, worked out on the TV. Only what an address
@@ -161,9 +162,9 @@ object Qr {
 
 /** [text] as a QR code on a white card, for a phone's camera. [modifier] gives its size, which has to be a square. */
 @Composable
-fun QrCode(text: String, modifier: Modifier) {
+fun QrCode(text: String, modifier: Modifier, radius: Dp = Tokens.Radius.Card) {
     val squares = remember(text) { Qr.encode(text) } ?: return
-    Box(modifier.clip(RoundedCornerShape(Tokens.Radius.Card)).background(Color.White)) {
+    Box(modifier.clip(RoundedCornerShape(radius)).background(Color.White)) {
         Canvas(Modifier.fillMaxSize()) {
             // Four squares of white all round are part of the code. Whole pixels, so no seams show.
             val cell = kotlin.math.floor(this.size.width / (squares.size + 8))
